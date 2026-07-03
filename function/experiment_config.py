@@ -87,6 +87,10 @@ def default_experiment_dict() -> Dict[str, Any]:
             "failure_event_f1_max": config_mod.FAILURE_EVENT_F1_MAX,
             "failure_max_plots_per_class": config_mod.FAILURE_MAX_PLOTS_PER_CLASS,
             "failure_focus_classes": list(config_mod.FAILURE_FOCUS_CLASSES),
+            "tremolo_onset_suppress": {
+                "enabled": config_mod.EVAL_TREMOLO_ONSET_SUPPRESS,
+                "pitch_threshold": config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+            },
         },
         "runtime": {
             "cuda_device": os.environ.get("CUDA_VISIBLE_DEVICES", "0"),
@@ -213,6 +217,26 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
     config_mod.FAILURE_FOCUS_CLASSES = list(
         eval_cfg.get("failure_focus_classes", config_mod.FAILURE_FOCUS_CLASSES)
     )
+
+    tremolo_suppress = eval_cfg.get("tremolo_onset_suppress", {})
+    if isinstance(tremolo_suppress, bool):
+        config_mod.EVAL_TREMOLO_ONSET_SUPPRESS = bool(tremolo_suppress)
+        config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD = float(
+            eval_cfg.get(
+                "tremolo_onset_suppress_pitch_threshold",
+                config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+            )
+        )
+    else:
+        config_mod.EVAL_TREMOLO_ONSET_SUPPRESS = bool(
+            tremolo_suppress.get("enabled", config_mod.EVAL_TREMOLO_ONSET_SUPPRESS)
+        )
+        config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD = float(
+            tremolo_suppress.get(
+                "pitch_threshold",
+                config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+            )
+        )
 
     config_mod.USE_VISDOM = bool(runtime.get("use_visdom", config_mod.USE_VISDOM))
     config_mod.saveName = f"{experiment_id}_{mert_tail}"

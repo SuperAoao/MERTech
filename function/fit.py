@@ -206,6 +206,7 @@ class Trainer:
         tar_ipt_chunks = []
         pred_onset_chunks = []
         tar_onset_chunks = []
+        pred_pitch_chunks = []
 
         loss_IPT = 0.0
         loss_pitch = 0.0
@@ -230,6 +231,7 @@ class Trainer:
 
                 batch_ipt_pred = F.sigmoid(IPT_pred).data.cpu().numpy()
                 batch_onset_pred = F.sigmoid(onset_pred).data.cpu().numpy()
+                batch_pitch_pred = F.sigmoid(pitch_pred).data.cpu().numpy()
 
                 all_tar[ds : ds + len(target)] = target.data.cpu().numpy()
                 all_pred[ds : ds + len(target)] = batch_ipt_pred
@@ -242,6 +244,7 @@ class Trainer:
                     tar_ipt_chunks.append(target[b].data.cpu().numpy()[:, :t_len].copy())
                     pred_onset_chunks.append(batch_onset_pred[b, :, :t_len].copy())
                     tar_onset_chunks.append(target_o[b].data.cpu().numpy()[:, :t_len].copy())
+                    pred_pitch_chunks.append(batch_pitch_pred[b, :, :t_len].copy())
 
                 ds += len(target)
 
@@ -271,6 +274,9 @@ class Trainer:
             default_onset_th=EVAL_ONSET_THRESHOLD,
             default_frame_th=EVAL_FRAME_THRESHOLD,
             sweep_focus_classes=THRESHOLD_SWEEP_FOCUS_CLASSES,
+            pred_pitch_chunks=pred_pitch_chunks,
+            tremolo_onset_suppress=EVAL_TREMOLO_ONSET_SUPPRESS,
+            tremolo_onset_suppress_pitch_th=EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
         )
 
         if val_bundle.get("threshold_sweep") is not None:

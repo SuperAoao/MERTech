@@ -30,6 +30,9 @@ eval:
   threshold_sweep_every_epoch: true
   failure_inspection: true
   failure_focus_classes: [5, 6]
+  # tremolo_onset_suppress:
+  #   enabled: false
+  #   pitch_threshold: 0.5
 
 runtime:
   cuda_device: "0"

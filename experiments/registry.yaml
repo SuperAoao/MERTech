@@ -42,3 +42,10 @@ experiments:
     run_dir: null
     checkpoint: null
     notes: "FPT on IPT/pitch; onset from raw MERT. Ckpt=combined_onset (IPT+pitch+PN+onset peak)."
+
+  - id: fpt_tremolo_onset_suppress
+    status: planned
+    config: configs/fpt_tremolo_onset_suppress.yaml
+    run_dir: null
+    checkpoint: null
+    notes: "Eval-only tremolo onset suppression (same pitch); ablation via eval.tremolo_onset_suppress."

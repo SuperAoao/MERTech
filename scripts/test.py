@@ -177,6 +177,7 @@ def main() -> None:
     tar_ipt_chunks = []
     pred_onset_chunks = []
     tar_onset_chunks = []
+    pred_pitch_chunks = []
 
     print("start predicting...")
     with torch.no_grad():
@@ -190,8 +191,9 @@ def main() -> None:
             )
             target = Yte[i]
             target_o = Yte_o[i]
-            IPT_pred, _, onset_pred = model(data)
+            IPT_pred, pitch_pred, onset_pred = model(data)
             f_pred = torch.sigmoid(IPT_pred.squeeze(0)).detach().cpu().numpy()
+            p_pred = torch.sigmoid(pitch_pred.squeeze(0)).detach().cpu().numpy()
             o_pred = torch.sigmoid(onset_pred.squeeze(0)).detach().cpu().numpy()
 
             t_len = target.shape[-1]
@@ -199,6 +201,7 @@ def main() -> None:
             tar_ipt_chunks.append(np.asarray(target[:, :t_len], dtype=np.float32))
             pred_onset_chunks.append(o_pred[:, :t_len].copy())
             tar_onset_chunks.append(np.asarray(target_o[:, :t_len], dtype=np.float32))
+            pred_pitch_chunks.append(p_pred[:, :t_len].copy())
 
     val_bundle = run_full_validation_metrics(
         pred_ipt_chunks,
@@ -211,6 +214,9 @@ def main() -> None:
         default_onset_th=config_mod.EVAL_ONSET_THRESHOLD,
         default_frame_th=config_mod.EVAL_FRAME_THRESHOLD,
         sweep_focus_classes=config_mod.THRESHOLD_SWEEP_FOCUS_CLASSES,
+        pred_pitch_chunks=pred_pitch_chunks,
+        tremolo_onset_suppress=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS,
+        tremolo_onset_suppress_pitch_th=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
     )
 
     report = format_ipt_test_report(

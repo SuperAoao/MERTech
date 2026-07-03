@@ -68,6 +68,12 @@ EVAL_FRAME_THRESHOLD = 0.5
 EVAL_ONSET_TOLERANCE = 0.05
 EVAL_EVENT_GAP_SECONDS = 1.0
 
+# Tremolo (yaozhi) event extraction: suppress repeated onset peaks at the same pitch
+# while tremolo frames remain active (eval / test only; does not affect training).
+TREMOLO_IDX = 5
+EVAL_TREMOLO_ONSET_SUPPRESS = False
+EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD = 0.5
+
 # Per-class threshold sweep on validation (onset_th x frame_th grid)
 THRESHOLD_SWEEP_VALUES = [0.3, 0.4, 0.5, 0.6]
 THRESHOLD_SWEEP_EVERY_EPOCH = True

@@ -24,6 +24,8 @@ from experiment_config import (  # noqa: E402
     find_best_checkpoint,
     load_experiment_config,
     load_sslnet_state_dict,
+    parse_checkpoint_epoch,
+    resume_training_state_from_jsonl,
     snapshot_run,
 )
 from fit import Trainer  # noqa: E402
@@ -72,6 +74,17 @@ def parse_args() -> argparse.Namespace:
         default=str(REPO_ROOT / "runs" / "guzheng"),
         help="Root directory for auto-generated run folders",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume training in an existing --run-dir (loads checkpoint, continues epoch counter)",
+    )
+    parser.add_argument(
+        "--checkpoint",
+        type=str,
+        default=None,
+        help="Checkpoint path for --resume (default: newest best_e_* in run-dir)",
+    )
     return parser.parse_args()
 
 
@@ -90,9 +103,61 @@ def main() -> None:
     else:
         run_dir = build_run_dir(cfg, runs_root=args.runs_root)
 
+    if args.run_dir:
+        run_dir = Path(args.run_dir).resolve()
+        run_dir.mkdir(parents=True, exist_ok=True)
+    else:
+        if args.resume:
+            raise ValueError("--resume requires --run-dir pointing to an existing run")
+        run_dir = build_run_dir(cfg, runs_root=args.runs_root)
+
     apply_experiment_config(cfg, run_dir=str(run_dir))
     snapshot_run(cfg, run_dir, config_path, argv=sys.argv)
     set_seed(config_mod.SEED)
+
+    metrics_path = run_dir / "ipt_metrics.jsonl"
+    start_epoch = 1
+    resume_best_acc = 0.0
+    resume_last_best_epoch = 1
+    resume_ckpt: Path | None = None
+
+    if args.resume:
+        resume_ckpt = (
+            Path(args.checkpoint).resolve()
+            if args.checkpoint
+            else find_best_checkpoint(run_dir)
+        )
+        if resume_ckpt is None or not resume_ckpt.exists():
+            raise FileNotFoundError(
+                "No checkpoint to resume from in %s (pass --checkpoint)" % run_dir
+            )
+        start_epoch, resume_best_acc, resume_last_best_epoch, best_metric_epoch = (
+            resume_training_state_from_jsonl(
+                metrics_path, config_mod.BEST_CHECKPOINT_METRIC
+            )
+        )
+        ckpt_epoch = parse_checkpoint_epoch(resume_ckpt)
+        print(
+            "[resume] checkpoint=%s  metrics_log=%s"
+            % (resume_ckpt, metrics_path if metrics_path.exists() else "none")
+        )
+        if best_metric_epoch is not None and ckpt_epoch is not None:
+            expected_ckpt_epoch = best_metric_epoch - 1
+            if ckpt_epoch != expected_ckpt_epoch:
+                print(
+                    "Warning: checkpoint epoch (%d) != best epoch under %s (%d); "
+                    "early-stop state follows jsonl, weights follow checkpoint file."
+                    % (
+                        ckpt_epoch,
+                        config_mod.BEST_CHECKPOINT_METRIC,
+                        best_metric_epoch,
+                    )
+                )
+        if start_epoch > int(training["max_epochs"]):
+            raise ValueError(
+                "Metrics log ends at epoch %d but max_epochs=%d; increase max_epochs to resume."
+                % (start_epoch - 1, int(training["max_epochs"]))
+            )
 
     out_model_fn = str(run_dir)
     if not out_model_fn.endswith(os.sep):
@@ -144,11 +209,13 @@ def main() -> None:
             )
         )
     print(
-        "[FPT] enabled=%s%s | onset_bypass=%s | early_stop=%s best_metric=%s"
+        "[FPT] enabled=%s%s | onset_bypass=%s | pn_head_bypass=%s | "
+        "early_stop=%s best_metric=%s"
         % (
             config_mod.USE_FPT,
             fpt_extra,
             config_mod.USE_FPT_ONSET_BYPASS and config_mod.USE_FPT,
+            config_mod.USE_PN_HEAD_BYPASS and config_mod.USE_FPT,
             config_mod.ENABLE_EARLY_STOPPING,
             config_mod.BEST_CHECKPOINT_METRIC,
         )
@@ -163,7 +230,7 @@ def main() -> None:
     if config_mod.USE_PN_HEAD:
         print(
             "[PN head] context=%d hidden=%d fusion_alpha=%.2f "
-            "loss_weight=%.2f pos_weight=%.1f pluck_gate=%s"
+            "loss_weight=%.2f pos_weight=%.1f pluck_gate=%s bypass_fpt=%s"
             % (
                 config_mod.PN_HEAD_CONTEXT,
                 config_mod.PN_HEAD_HIDDEN,
@@ -171,6 +238,7 @@ def main() -> None:
                 config_mod.PN_HEAD_LOSS_WEIGHT,
                 config_mod.PN_HEAD_POS_WEIGHT,
                 config_mod.PN_HEAD_USE_PLUCK_GATE,
+                config_mod.USE_PN_HEAD_BYPASS and config_mod.USE_FPT,
             )
         )
 
@@ -180,6 +248,8 @@ def main() -> None:
         weight_sum=1,
         freeze_all=config_mod.FREEZE_ALL,
     ).to(config_mod.device)
+    if args.resume and resume_ckpt is not None:
+        load_sslnet_state_dict(model, resume_ckpt)
     print(model)
 
     inverse_feq = get_weight(Ytr.transpose(0, 2, 1))
@@ -191,7 +261,14 @@ def main() -> None:
         validation_interval=int(training["validation_interval"]),
         save_interval=int(training["save_interval"]),
     )
-    trainer.fit(tr_loader, va_loader, inverse_feq)
+    trainer.fit(
+        tr_loader,
+        va_loader,
+        inverse_feq,
+        start_epoch=start_epoch,
+        resume_best_acc=resume_best_acc,
+        resume_last_best_epoch=resume_last_best_epoch,
+    )
 
     best_ckpt = find_best_checkpoint(run_dir)
     finalize_run_meta(

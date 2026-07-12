@@ -46,6 +46,9 @@ python scripts/train.py --config configs/fpt_combined_pn.yaml
 # FPT + PN discriminator head + pn_frame checkpoint
 python scripts/train.py --config configs/fpt_pn_head.yaml
 
+# FPT onset + PN head raw-MERT bypass + tremolo suppress (see configs/fpt_pn_head_raw_bypass_tremolo.yaml)
+python scripts/train.py --config configs/fpt_pn_head_raw_bypass_tremolo.yaml
+
 # 指定输出目录（不自动建 runs/guzheng/...）
 python scripts/train.py --config configs/baseline.yaml --run-dir runs/guzheng/my_manual_run
 ```

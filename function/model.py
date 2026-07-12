@@ -187,6 +187,7 @@ class SSLNet(nn.Module):
                 use_onset_gate=config.PN_HEAD_USE_ONSET_GATE,
             )
         self._pn_aux_logit = None
+        self._pn_ipt_logit = None
 
     def forward(self, x):
         x = x.squeeze(dim=1)
@@ -204,6 +205,9 @@ class SSLNet(nn.Module):
         use_onset_bypass = (
             self.fpt is not None and config.USE_FPT_ONSET_BYPASS
         )
+        use_pn_head_bypass = (
+            self.fpt is not None and config.USE_PN_HEAD_BYPASS
+        )
         x_onset = x_mert if use_onset_bypass else x_task
         onset_pred, _ = self.backend_onset(x_onset) #[batch, time, class_num]
         onset_pred_deta = onset_pred.detach()
@@ -216,16 +220,19 @@ class SSLNet(nn.Module):
         onset_pred_out = onset_pred.transpose(-1,-2)
 
         self._pn_aux_logit = None
+        self._pn_ipt_logit = None
         if self.pn_head is not None:
             pluck_prob = torch.sigmoid(IPT_pred[:, :, config.PLUCKS_IDX].detach())
             onset_prob = None
             if config.PN_HEAD_USE_ONSET_GATE:
                 onset_prob = torch.sigmoid(onset_pred_deta.squeeze(-1))
-            pn_aux = self.pn_head(x_task, pluck_prob, onset_prob)
+            x_pn = x_mert if use_pn_head_bypass else x_task
+            pn_aux = self.pn_head(x_pn, pluck_prob, onset_prob)
             self._pn_aux_logit = pn_aux
+            self._pn_ipt_logit = IPT_pred_out[:, config.PN_IDX, :]
             fused_pn = (
                 config.PN_FUSION_ALPHA * pn_aux
-                + (1.0 - config.PN_FUSION_ALPHA) * IPT_pred_out[:, config.PN_IDX, :]
+                + (1.0 - config.PN_FUSION_ALPHA) * self._pn_ipt_logit
             )
             IPT_pred_out = IPT_pred_out.clone()
             IPT_pred_out[:, config.PN_IDX, :] = fused_pn

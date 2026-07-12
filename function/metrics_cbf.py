@@ -74,6 +74,8 @@ def _binary_to_intervals(x_1d: np.ndarray):
             in_seg = False
     if in_seg:
         intervals.append([start, T])
+    if len(intervals) == 0:
+        return np.zeros((0, 2), dtype=np.int64)
     return np.asarray(intervals, dtype=np.int64)
 
 
@@ -96,9 +98,9 @@ def event_prf_per_class(pred_bin: np.ndarray, tar_bin: np.ndarray, onset_toleran
         ref = (ref_int / FEATURE_RATE).astype(np.float64)
         est = (est_int / FEATURE_RATE).astype(np.float64)
 
-        # dummy pitches (single class)
-        p_ref = np.zeros((len(ref),), dtype=np.float64)
-        p_est = np.zeros((len(est),), dtype=np.float64)
+        # dummy pitches (single class) -- must be positive for mir_eval
+        p_ref = np.ones((len(ref),), dtype=np.float64)
+        p_est = np.ones((len(est),), dtype=np.float64)
 
         if len(ref) == 0 and len(est) == 0:
             prec[c] = 0.0

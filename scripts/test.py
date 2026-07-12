@@ -37,6 +37,7 @@ from metrics_ipt import (  # noqa: E402
     bundle_to_json_serializable,
     format_ipt_test_report,
     run_full_validation_metrics,
+    run_pn_head_comparison_metrics,
 )
 from model import SSLNet  # noqa: E402
 import config as config_mod  # noqa: E402
@@ -178,6 +179,9 @@ def main() -> None:
     pred_onset_chunks = []
     tar_onset_chunks = []
     pred_pitch_chunks = []
+    pred_pn_head_chunks = []
+    pred_ipt_pn_chunks = []
+    collect_pn_ablation = config_mod.USE_PN_HEAD
 
     print("start predicting...")
     with torch.no_grad():
@@ -202,6 +206,27 @@ def main() -> None:
             pred_onset_chunks.append(o_pred[:, :t_len].copy())
             tar_onset_chunks.append(np.asarray(target_o[:, :t_len], dtype=np.float32))
             pred_pitch_chunks.append(p_pred[:, :t_len].copy())
+            if collect_pn_ablation and model._pn_aux_logit is not None:
+                fused = f_pred[:, :t_len].copy()
+                pn_head_prob = (
+                    torch.sigmoid(model._pn_aux_logit.squeeze(0)[:t_len])
+                    .detach()
+                    .cpu()
+                    .numpy()
+                )
+                ipt_pn_prob = (
+                    torch.sigmoid(model._pn_ipt_logit.squeeze(0)[:t_len])
+                    .detach()
+                    .cpu()
+                    .numpy()
+                )
+                pn_idx = config_mod.PN_IDX
+                head_only = fused.copy()
+                head_only[pn_idx, :] = pn_head_prob
+                ipt_only = fused.copy()
+                ipt_only[pn_idx, :] = ipt_pn_prob
+                pred_pn_head_chunks.append(head_only)
+                pred_ipt_pn_chunks.append(ipt_only)
 
     val_bundle = run_full_validation_metrics(
         pred_ipt_chunks,
@@ -218,6 +243,27 @@ def main() -> None:
         tremolo_onset_suppress=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS,
         tremolo_onset_suppress_pitch_th=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
     )
+
+    if collect_pn_ablation and pred_pn_head_chunks:
+        sweep = val_bundle.get("threshold_sweep")
+        val_bundle["pn_comparison"] = run_pn_head_comparison_metrics(
+            pred_ipt_chunks,
+            pred_pn_head_chunks,
+            pred_ipt_pn_chunks,
+            tar_ipt_chunks,
+            pred_onset_chunks,
+            tar_onset_chunks,
+            fusion_alpha=config_mod.PN_FUSION_ALPHA,
+            onset_tolerance=config_mod.EVAL_ONSET_TOLERANCE,
+            event_gap_seconds=config_mod.EVAL_EVENT_GAP_SECONDS,
+            default_onset_th=config_mod.EVAL_ONSET_THRESHOLD,
+            default_frame_th=config_mod.EVAL_FRAME_THRESHOLD,
+            onset_th_per_class=sweep["onset_th_per_class"] if sweep else None,
+            frame_th_per_class=sweep["frame_th_per_class"] if sweep else None,
+            pred_pitch_chunks=pred_pitch_chunks,
+            tremolo_onset_suppress=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS,
+            tremolo_onset_suppress_pitch_th=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+        )
 
     report = format_ipt_test_report(
         val_bundle,

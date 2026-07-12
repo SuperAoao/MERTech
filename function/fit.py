@@ -3,8 +3,19 @@ from torch.autograd import Variable
 import torch.optim as optim
 import time
 from lib import *
-from config import *
 import config as config_runtime
+
+# apply_experiment_config() mutates config_runtime after import; read experiment
+# settings through config_runtime, not `from config import *` snapshots.
+from config import (
+    LENGTH,
+    MAX_MIDI,
+    MIN_MIDI,
+    NUM_LABELS,
+    LIN_EPOCH,
+    TWO_STEP,
+    device,
+)
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.nn.utils import clip_grad_norm_
 import math
@@ -13,6 +24,7 @@ import os
 from metrics_ipt import (
     IPT_NAMES,
     run_full_validation_metrics,
+    run_pn_head_comparison_metrics,
     format_full_evaluation_report,
     append_metrics_jsonl,
 )
@@ -27,7 +39,7 @@ class _NoOpVisdom:
 
 
 def _make_visdom():
-    if not USE_VISDOM:
+    if not config_runtime.USE_VISDOM:
         return _NoOpVisdom()
     try:
         from visdom import Visdom
@@ -83,7 +95,7 @@ def _checkpoint_score_breakdown(eva_result, val_bundle):
       pn_frame       — (IPT + pitch + 2 * PN frame) / 4  (PN-weighted composite)
                        where PN frame uses default thresholds, not swept thresholds
     """
-    m = BEST_CHECKPOINT_METRIC.lower()
+    m = config_runtime.BEST_CHECKPOINT_METRIC.lower()
     ipt_frame = float(eva_result[3])
     pitch_frame = float(eva_result[7])
     pn_frame = _pn_frame_f1(val_bundle)
@@ -122,7 +134,7 @@ def _checkpoint_score_breakdown(eva_result, val_bundle):
     else:
         print(
             "Warning: unknown BEST_CHECKPOINT_METRIC=%r; using ipt"
-            % (BEST_CHECKPOINT_METRIC,)
+            % (config_runtime.BEST_CHECKPOINT_METRIC,)
         )
         details["checkpoint_metric"] = "ipt"
         score = ipt_frame
@@ -190,8 +202,12 @@ class Trainer:
         self.save_interval = save_interval
         self.metrics_log_path = os.path.join(save_fn, "ipt_metrics.jsonl")
         self.failure_dir = os.path.join(save_fn, "failure_inspection")
-        self.best_frame_th_per_class = [EVAL_FRAME_THRESHOLD] * NUM_LABELS
-        self.best_onset_th_per_class = [EVAL_ONSET_THRESHOLD] * NUM_LABELS
+        self.best_frame_th_per_class = [
+            config_runtime.EVAL_FRAME_THRESHOLD
+        ] * NUM_LABELS
+        self.best_onset_th_per_class = [
+            config_runtime.EVAL_ONSET_THRESHOLD
+        ] * NUM_LABELS
 
     def evaluate_epoch(self, loader, b_size, we, epoch: int = 0):
         """
@@ -207,6 +223,12 @@ class Trainer:
         pred_onset_chunks = []
         tar_onset_chunks = []
         pred_pitch_chunks = []
+
+        pred_pn_head_chunks: list = []
+        pred_ipt_pn_chunks: list = []
+        collect_pn_ablation = (
+            config_runtime.USE_PN_HEAD and getattr(self.model, "pn_head", None) is not None
+        )
 
         loss_IPT = 0.0
         loss_pitch = 0.0
@@ -245,10 +267,31 @@ class Trainer:
                     pred_onset_chunks.append(batch_onset_pred[b, :, :t_len].copy())
                     tar_onset_chunks.append(target_o[b].data.cpu().numpy()[:, :t_len].copy())
                     pred_pitch_chunks.append(batch_pitch_pred[b, :, :t_len].copy())
+                    if collect_pn_ablation and self.model._pn_aux_logit is not None:
+                        fused = batch_ipt_pred[b, :, :t_len].copy()
+                        pn_head_prob = (
+                            torch.sigmoid(self.model._pn_aux_logit[b, :t_len])
+                            .detach()
+                            .cpu()
+                            .numpy()
+                        )
+                        ipt_pn_prob = (
+                            torch.sigmoid(self.model._pn_ipt_logit[b, :t_len])
+                            .detach()
+                            .cpu()
+                            .numpy()
+                        )
+                        pn_idx = config_runtime.PN_IDX
+                        head_only = fused.copy()
+                        head_only[pn_idx, :] = pn_head_prob
+                        ipt_only = fused.copy()
+                        ipt_only[pn_idx, :] = ipt_pn_prob
+                        pred_pn_head_chunks.append(head_only)
+                        pred_ipt_pn_chunks.append(ipt_only)
 
                 ds += len(target)
 
-        threshold = EVAL_FRAME_THRESHOLD
+        threshold = config_runtime.EVAL_FRAME_THRESHOLD
         pred_inst = np.transpose(all_pred, (1, 0, 2)).reshape((NUM_LABELS, -1))
         tar_inst = np.transpose(all_tar, (1, 0, 2)).reshape((NUM_LABELS, -1))
         pred_pitch = np.transpose(p_pred, (1, 0, 2)).reshape((MAX_MIDI - MIN_MIDI + 1, -1))
@@ -262,22 +305,47 @@ class Trainer:
         metrics = compute_metrics(pred_inst, tar_inst_bin)
         metrics_pitch = compute_pitch_metrics(pred_pitch, tar_pitch)
 
-        do_sweep = THRESHOLD_SWEEP_EVERY_EPOCH
+        do_sweep = config_runtime.THRESHOLD_SWEEP_EVERY_EPOCH
         val_bundle = run_full_validation_metrics(
             pred_ipt_chunks,
             tar_ipt_chunks,
             pred_onset_chunks,
             tar_onset_chunks,
             do_threshold_sweep=do_sweep,
-            onset_tolerance=EVAL_ONSET_TOLERANCE,
-            event_gap_seconds=EVAL_EVENT_GAP_SECONDS,
-            default_onset_th=EVAL_ONSET_THRESHOLD,
-            default_frame_th=EVAL_FRAME_THRESHOLD,
-            sweep_focus_classes=THRESHOLD_SWEEP_FOCUS_CLASSES,
+            onset_tolerance=config_runtime.EVAL_ONSET_TOLERANCE,
+            event_gap_seconds=config_runtime.EVAL_EVENT_GAP_SECONDS,
+            default_onset_th=config_runtime.EVAL_ONSET_THRESHOLD,
+            default_frame_th=config_runtime.EVAL_FRAME_THRESHOLD,
+            sweep_focus_classes=config_runtime.THRESHOLD_SWEEP_FOCUS_CLASSES,
             pred_pitch_chunks=pred_pitch_chunks,
-            tremolo_onset_suppress=EVAL_TREMOLO_ONSET_SUPPRESS,
-            tremolo_onset_suppress_pitch_th=EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+            tremolo_onset_suppress=config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS,
+            tremolo_onset_suppress_pitch_th=(
+                config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD
+            ),
         )
+
+        if collect_pn_ablation and pred_pn_head_chunks:
+            sweep = val_bundle.get("threshold_sweep")
+            val_bundle["pn_comparison"] = run_pn_head_comparison_metrics(
+                pred_ipt_chunks,
+                pred_pn_head_chunks,
+                pred_ipt_pn_chunks,
+                tar_ipt_chunks,
+                pred_onset_chunks,
+                tar_onset_chunks,
+                fusion_alpha=config_runtime.PN_FUSION_ALPHA,
+                onset_tolerance=config_runtime.EVAL_ONSET_TOLERANCE,
+                event_gap_seconds=config_runtime.EVAL_EVENT_GAP_SECONDS,
+                default_onset_th=config_runtime.EVAL_ONSET_THRESHOLD,
+                default_frame_th=config_runtime.EVAL_FRAME_THRESHOLD,
+                onset_th_per_class=sweep["onset_th_per_class"] if sweep else None,
+                frame_th_per_class=sweep["frame_th_per_class"] if sweep else None,
+                pred_pitch_chunks=pred_pitch_chunks,
+                tremolo_onset_suppress=config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS,
+                tremolo_onset_suppress_pitch_th=(
+                    config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD
+                ),
+            )
 
         if val_bundle.get("threshold_sweep") is not None:
             self.best_frame_th_per_class = list(
@@ -287,7 +355,7 @@ class Trainer:
                 val_bundle["threshold_sweep"]["onset_th_per_class"]
             )
 
-        if FAILURE_INSPECTION:
+        if config_runtime.FAILURE_INSPECTION:
             chunk_ef1 = val_bundle["ipt_default_thresholds"].get("chunk_event_f1", [])
             if chunk_ef1:
                 saved = record_failure_modes(
@@ -299,11 +367,11 @@ class Trainer:
                     save_dir=self.failure_dir,
                     epoch=epoch,
                     frame_th_per_class=self.best_frame_th_per_class,
-                    default_frame_th=EVAL_FRAME_THRESHOLD,
-                    frame_f1_min=FAILURE_FRAME_F1_MIN,
-                    event_f1_max=FAILURE_EVENT_F1_MAX,
-                    max_plots_per_class=FAILURE_MAX_PLOTS_PER_CLASS,
-                    focus_classes=FAILURE_FOCUS_CLASSES,
+                    default_frame_th=config_runtime.EVAL_FRAME_THRESHOLD,
+                    frame_f1_min=config_runtime.FAILURE_FRAME_F1_MIN,
+                    event_f1_max=config_runtime.FAILURE_EVENT_F1_MAX,
+                    max_plots_per_class=config_runtime.FAILURE_MAX_PLOTS_PER_CLASS,
+                    focus_classes=config_runtime.FAILURE_FOCUS_CLASSES,
                 )
                 if saved:
                     print(f"Failure inspection: saved {len(saved)} plot(s) under {self.failure_dir}")
@@ -341,27 +409,47 @@ class Trainer:
                 extra["onset_peak_f1"] = float(val_bundle["onset"]["peak"]["f1"])
         append_metrics_jsonl(self.metrics_log_path, epoch, val_bundle, extra=extra)
 
-    def fit(self, tr_loader, va_loader, we):
+    def fit(
+        self,
+        tr_loader,
+        va_loader,
+        we,
+        start_epoch: int = 1,
+        resume_best_acc: float = 0.0,
+        resume_last_best_epoch: int = 1,
+    ):
         st = time.time()
         lr = self.lr
 
+        save_name = config_runtime.saveName
         viz = _make_visdom()
-        viz.line([[0.0, 0.0]], [0], win="IPT_loss_" + saveName, opts=dict(title="IPT_loss_" + saveName, legend=['train_loss', 'valid_loss']))
-        viz.line([[0.0]], [0], win="IPT_precision_" + saveName, opts=dict(title="IPT_precision_" + saveName, legend=['valid_IPT_precision']))
-        viz.line([[0.0]], [0], win="IPT_recall_" + saveName, opts=dict(title="IPT_recall_" + saveName, legend=['valid_IPT_recall']))
-        viz.line([[0.0]], [0], win="IPT_F1_" + saveName, opts=dict(title="IPT_F1_" + saveName, legend=['valid_IPT_F1']))
-        viz.line([[0.0, 0.0]], [0], win="pitch_loss_" + saveName, opts=dict(title="pitch_loss_" + saveName, legend=['train_loss', 'valid_loss']))
-        viz.line([[0.0]], [0], win="pitch_precision_" + saveName, opts=dict(title="pitch_precision_" + saveName, legend=['valid_pitch_precision']))
-        viz.line([[0.0]], [0], win="pitch_recall_" + saveName, opts=dict(title="pitch_recall_" + saveName, legend=['valid_pitch_recall']))
-        viz.line([[0.0]], [0], win="pitch_F1_" + saveName, opts=dict(title="pitch_F1_" + saveName, legend=['valid_pitch_F1']))
-        viz.line([[0.0, 0.0]], [0], win="onset_loss_" + saveName, opts=dict(title="onset_loss_" + saveName, legend=['train_loss', 'valid_loss']))
-        viz.line([[0.0]], [0], win="onset_frame_F1_" + saveName, opts=dict(title="onset_frame_F1_" + saveName, legend=['onset_frame_F1']))
-        viz.line([[0.0]], [0], win="onset_peak_F1_" + saveName, opts=dict(title="onset_peak_F1_" + saveName, legend=['onset_peak_F1']))
-        viz.line([[0.0]], [0], win="IPT_event_MA_" + saveName, opts=dict(title="IPT_event_MA_" + saveName, legend=['event_MA_F1']))
-        viz.line([[0.0]], [0], win="IPT_frame_MA_" + saveName, opts=dict(title="IPT_frame_MA_" + saveName, legend=['frame_MA_F1']))
-        viz.line([[0.0]], [0], win="macro_note_f1_" + saveName, opts=dict(title="macro_note_f1_" + saveName, legend=['macro_note_f1']))
-        best_acc = 0.0
-        last_best_epoch = 1
+        viz.line([[0.0, 0.0]], [0], win="IPT_loss_" + save_name, opts=dict(title="IPT_loss_" + save_name, legend=['train_loss', 'valid_loss']))
+        viz.line([[0.0]], [0], win="IPT_precision_" + save_name, opts=dict(title="IPT_precision_" + save_name, legend=['valid_IPT_precision']))
+        viz.line([[0.0]], [0], win="IPT_recall_" + save_name, opts=dict(title="IPT_recall_" + save_name, legend=['valid_IPT_recall']))
+        viz.line([[0.0]], [0], win="IPT_F1_" + save_name, opts=dict(title="IPT_F1_" + save_name, legend=['valid_IPT_F1']))
+        viz.line([[0.0, 0.0]], [0], win="pitch_loss_" + save_name, opts=dict(title="pitch_loss_" + save_name, legend=['train_loss', 'valid_loss']))
+        viz.line([[0.0]], [0], win="pitch_precision_" + save_name, opts=dict(title="pitch_precision_" + save_name, legend=['valid_pitch_precision']))
+        viz.line([[0.0]], [0], win="pitch_recall_" + save_name, opts=dict(title="pitch_recall_" + save_name, legend=['valid_pitch_recall']))
+        viz.line([[0.0]], [0], win="pitch_F1_" + save_name, opts=dict(title="pitch_F1_" + save_name, legend=['valid_pitch_F1']))
+        viz.line([[0.0, 0.0]], [0], win="onset_loss_" + save_name, opts=dict(title="onset_loss_" + save_name, legend=['train_loss', 'valid_loss']))
+        viz.line([[0.0]], [0], win="onset_frame_F1_" + save_name, opts=dict(title="onset_frame_F1_" + save_name, legend=['onset_frame_F1']))
+        viz.line([[0.0]], [0], win="onset_peak_F1_" + save_name, opts=dict(title="onset_peak_F1_" + save_name, legend=['onset_peak_F1']))
+        viz.line([[0.0]], [0], win="IPT_event_MA_" + save_name, opts=dict(title="IPT_event_MA_" + save_name, legend=['event_MA_F1']))
+        viz.line([[0.0]], [0], win="IPT_frame_MA_" + save_name, opts=dict(title="IPT_frame_MA_" + save_name, legend=['frame_MA_F1']))
+        viz.line([[0.0]], [0], win="macro_note_f1_" + save_name, opts=dict(title="macro_note_f1_" + save_name, legend=['macro_note_f1']))
+        best_acc = float(resume_best_acc)
+        last_best_epoch = int(resume_last_best_epoch)
+        if start_epoch > 1:
+            print(
+                "[resume] start_epoch=%d  best_acc=%.4f  last_best_epoch=%d  metric=%s"
+                % (
+                    start_epoch,
+                    best_acc,
+                    last_best_epoch,
+                    config_runtime.BEST_CHECKPOINT_METRIC,
+                )
+            )
+
         use_fixed_optim = config_runtime.USE_FIXED_OPTIMIZER_SCHEDULER
 
         def make_optimizer_scheduler(total_steps: int):
@@ -380,11 +468,13 @@ class Trainer:
         scheduler = None
         two_step_optimizer_refreshed = False
         if use_fixed_optim:
-            total_steps = self.epoch * len(tr_loader)
+            # On resume, schedule over remaining epochs so cosine continues from now.
+            remaining_epochs = max(1, self.epoch - start_epoch + 1)
+            total_steps = remaining_epochs * len(tr_loader)
             optimizer, scheduler = make_optimizer_scheduler(total_steps)
 
-        for e in range(1, self.epoch + 1):
-            if TWO_STEP and (e > LIN_EPOCH) and FREEZE_ALL:
+        for e in range(start_epoch, self.epoch + 1):
+            if TWO_STEP and (e > LIN_EPOCH) and config_runtime.FREEZE_ALL:
                 for p in self.model.frontend.parameters():
                     p.requires_grad = True
                     self.model.frontend.model.feature_extractor._freeze_parameters()
@@ -423,8 +513,8 @@ class Trainer:
                 loss_o = onset_loss(onset_pred, target_o)
                 loss_all = (
                     loss
-                    + PITCH_LOSS_WEIGHT * loss_p
-                    + ONSET_LOSS_WEIGHT * loss_o
+                    + config_runtime.PITCH_LOSS_WEIGHT * loss_p
+                    + config_runtime.ONSET_LOSS_WEIGHT * loss_o
                 )
                 if config_runtime.USE_PN_HEAD and self.model._pn_aux_logit is not None:
                     loss_pn = pn_head_loss(self.model._pn_aux_logit, target)
@@ -477,53 +567,53 @@ class Trainer:
                 viz.line(
                     [[float(loss_total_i / len(tr_loader.dataset)), float(eva_result[0])]],
                     [e - 1],
-                    win="IPT_loss_" + saveName,
+                    win="IPT_loss_" + save_name,
                     update='append',
                 )
-                viz.line([[float(eva_result[1])]], [e - 1], win="IPT_precision_" + saveName, update='append')
-                viz.line([[float(eva_result[2])]], [e - 1], win="IPT_recall_" + saveName, update='append')
-                viz.line([[float(eva_result[3])]], [e - 1], win="IPT_F1_" + saveName, update='append')
+                viz.line([[float(eva_result[1])]], [e - 1], win="IPT_precision_" + save_name, update='append')
+                viz.line([[float(eva_result[2])]], [e - 1], win="IPT_recall_" + save_name, update='append')
+                viz.line([[float(eva_result[3])]], [e - 1], win="IPT_F1_" + save_name, update='append')
                 viz.line(
                     [[float(loss_total_p / len(tr_loader.dataset)), float(eva_result[4])]],
                     [e - 1],
-                    win="pitch_loss_" + saveName,
+                    win="pitch_loss_" + save_name,
                     update='append',
                 )
-                viz.line([[float(eva_result[5])]], [e - 1], win="pitch_precision_" + saveName, update='append')
-                viz.line([[float(eva_result[6])]], [e - 1], win="pitch_recall_" + saveName, update='append')
-                viz.line([[float(eva_result[7])]], [e - 1], win="pitch_F1_" + saveName, update='append')
+                viz.line([[float(eva_result[5])]], [e - 1], win="pitch_precision_" + save_name, update='append')
+                viz.line([[float(eva_result[6])]], [e - 1], win="pitch_recall_" + save_name, update='append')
+                viz.line([[float(eva_result[7])]], [e - 1], win="pitch_F1_" + save_name, update='append')
                 viz.line(
                     [[float(loss_total_o / len(tr_loader.dataset)), float(eva_result[8])]],
                     [e - 1],
-                    win="onset_loss_" + saveName,
+                    win="onset_loss_" + save_name,
                     update='append',
                 )
                 if val_bundle.get("onset") is not None:
                     viz.line(
                         [[float(val_bundle["onset"]["frame"]["f1"])]],
                         [e - 1],
-                        win="onset_frame_F1_" + saveName,
+                        win="onset_frame_F1_" + save_name,
                         update='append',
                     )
                     viz.line(
                         [[float(val_bundle["onset"]["peak"]["f1"])]],
                         [e - 1],
-                        win="onset_peak_F1_" + saveName,
+                        win="onset_peak_F1_" + save_name,
                         update='append',
                     )
                 viz.line(
                     [[float(ipt["frame"]["macro_f1"])]],
                     [e - 1],
-                    win="IPT_frame_MA_" + saveName,
+                    win="IPT_frame_MA_" + save_name,
                     update='append',
                 )
                 viz.line(
                     [[float(ipt["event"]["macro_f1"])]],
                     [e - 1],
-                    win="IPT_event_MA_" + saveName,
+                    win="IPT_event_MA_" + save_name,
                     update='append',
                 )
-                viz.line([[float(macro_note)]], [e - 1], win="macro_note_f1_" + saveName, update='append')
+                viz.line([[float(macro_note)]], [e - 1], win="macro_note_f1_" + save_name, update='append')
 
                 print("IPT_F1 (legacy multipitch):", eva_result[3])
                 print("pitch_F1:", eva_result[7])
@@ -550,6 +640,9 @@ class Trainer:
                     for p in rm_lst:
                         os.remove(p)
                     torch.save(self.model.state_dict(), self.save_fn + 'best' + '_e_%d' % (e - 1))
-                elif ENABLE_EARLY_STOPPING and (e - last_best_epoch >= EARLY_STOPPING):
+                elif (
+                    config_runtime.ENABLE_EARLY_STOPPING
+                    and (e - last_best_epoch >= config_runtime.EARLY_STOPPING)
+                ):
                     print('Early stopping at epoch {}...'.format(e))
                     break

@@ -888,6 +888,220 @@ def run_full_validation_metrics(
     }
 
 
+def _pn_class_metrics_from_chunks(
+    pred_ipt_chunks: Sequence[np.ndarray],
+    tar_ipt_chunks: Sequence[np.ndarray],
+    pred_onset_chunks: Sequence[np.ndarray],
+    tar_onset_chunks: Sequence[np.ndarray],
+    *,
+    pn_idx: int,
+    onset_th: float,
+    frame_th: float,
+    onset_th_per_class: Optional[Sequence[float]] = None,
+    frame_th_per_class: Optional[Sequence[float]] = None,
+    onset_tolerance: float = 0.05,
+    event_gap_seconds: float = 1.0,
+    pred_pitch_chunks: Optional[Sequence[np.ndarray]] = None,
+    tremolo_onset_suppress: bool = False,
+    tremolo_onset_suppress_pitch_th: float = 0.5,
+) -> Dict[str, float]:
+    """PN-only frame/event F1 from a full IPT prediction tensor."""
+    metrics = evaluate_ipt_chunks(
+        pred_ipt_chunks,
+        tar_ipt_chunks,
+        pred_onset_chunks,
+        tar_onset_chunks,
+        onset_th=onset_th,
+        frame_th=frame_th,
+        onset_th_per_class=onset_th_per_class,
+        frame_th_per_class=frame_th_per_class,
+        onset_tolerance=onset_tolerance,
+        event_gap_seconds=event_gap_seconds,
+        pred_pitch_chunks=pred_pitch_chunks,
+        tremolo_onset_suppress=tremolo_onset_suppress,
+        tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+    )
+    return {
+        "frame_f1": float(metrics["frame"]["per_class_f1"][pn_idx]),
+        "event_f1": float(metrics["event"]["per_class_f1"][pn_idx]),
+    }
+
+
+def run_pn_head_comparison_metrics(
+    pred_fused_chunks: Sequence[np.ndarray],
+    pred_pn_head_chunks: Sequence[np.ndarray],
+    pred_ipt_pn_chunks: Sequence[np.ndarray],
+    tar_ipt_chunks: Sequence[np.ndarray],
+    pred_onset_chunks: Sequence[np.ndarray],
+    tar_onset_chunks: Sequence[np.ndarray],
+    *,
+    fusion_alpha: float,
+    onset_tolerance: float = 0.05,
+    event_gap_seconds: float = 1.0,
+    default_onset_th: float = 0.5,
+    default_frame_th: float = 0.5,
+    onset_th_per_class: Optional[Sequence[float]] = None,
+    frame_th_per_class: Optional[Sequence[float]] = None,
+    pred_pitch_chunks: Optional[Sequence[np.ndarray]] = None,
+    tremolo_onset_suppress: bool = False,
+    tremolo_onset_suppress_pitch_th: float = 0.5,
+) -> Dict:
+    """
+    Compare PN class metrics: fused output vs PN-head-only vs IPT-backbone PN channel.
+    """
+    pn_idx = IPT_NAMES.index("PN")
+    eval_kwargs = dict(
+        onset_tolerance=onset_tolerance,
+        event_gap_seconds=event_gap_seconds,
+        pred_pitch_chunks=pred_pitch_chunks,
+        tremolo_onset_suppress=tremolo_onset_suppress,
+        tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+    )
+
+    default = {
+        "fused": _pn_class_metrics_from_chunks(
+            pred_fused_chunks,
+            tar_ipt_chunks,
+            pred_onset_chunks,
+            tar_onset_chunks,
+            pn_idx=pn_idx,
+            onset_th=default_onset_th,
+            frame_th=default_frame_th,
+            **eval_kwargs,
+        ),
+        "pn_head": _pn_class_metrics_from_chunks(
+            pred_pn_head_chunks,
+            tar_ipt_chunks,
+            pred_onset_chunks,
+            tar_onset_chunks,
+            pn_idx=pn_idx,
+            onset_th=default_onset_th,
+            frame_th=default_frame_th,
+            **eval_kwargs,
+        ),
+        "ipt_pn": _pn_class_metrics_from_chunks(
+            pred_ipt_pn_chunks,
+            tar_ipt_chunks,
+            pred_onset_chunks,
+            tar_onset_chunks,
+            pn_idx=pn_idx,
+            onset_th=default_onset_th,
+            frame_th=default_frame_th,
+            **eval_kwargs,
+        ),
+    }
+
+    swept = None
+    if onset_th_per_class is not None and frame_th_per_class is not None:
+        swept = {
+            "fused": _pn_class_metrics_from_chunks(
+                pred_fused_chunks,
+                tar_ipt_chunks,
+                pred_onset_chunks,
+                tar_onset_chunks,
+                pn_idx=pn_idx,
+                onset_th=default_onset_th,
+                frame_th=default_frame_th,
+                onset_th_per_class=onset_th_per_class,
+                frame_th_per_class=frame_th_per_class,
+                **eval_kwargs,
+            ),
+            "pn_head": _pn_class_metrics_from_chunks(
+                pred_pn_head_chunks,
+                tar_ipt_chunks,
+                pred_onset_chunks,
+                tar_onset_chunks,
+                pn_idx=pn_idx,
+                onset_th=default_onset_th,
+                frame_th=default_frame_th,
+                onset_th_per_class=onset_th_per_class,
+                frame_th_per_class=frame_th_per_class,
+                **eval_kwargs,
+            ),
+            "ipt_pn": _pn_class_metrics_from_chunks(
+                pred_ipt_pn_chunks,
+                tar_ipt_chunks,
+                pred_onset_chunks,
+                tar_onset_chunks,
+                pn_idx=pn_idx,
+                onset_th=default_onset_th,
+                frame_th=default_frame_th,
+                onset_th_per_class=onset_th_per_class,
+                frame_th_per_class=frame_th_per_class,
+                **eval_kwargs,
+            ),
+        }
+
+    return {
+        "fusion_alpha": float(fusion_alpha),
+        "default": default,
+        "swept": swept,
+    }
+
+
+def format_pn_head_comparison_report(comparison: Dict) -> str:
+    """Side-by-side PN frame/event F1 for fused vs PN head vs IPT PN."""
+    alpha = comparison.get("fusion_alpha", 0.0)
+    lines = [
+        "=" * 72,
+        "PN HEAD vs IPT[PN] comparison (PN class only)",
+        "=" * 72,
+        f"fusion_alpha: {alpha:.2f}  "
+        f"(fused PN = {alpha:.2f}*PN_head + {1.0 - alpha:.2f}*IPT[PN])",
+        "-" * 72,
+        f"{'source':<14} {'frame F1':>10} {'event F1':>10}",
+    ]
+
+    def _row(label: str, block: Dict[str, float]) -> str:
+        return f"{label:<14} {block['frame_f1'] * 100:9.1f}% {block['event_f1'] * 100:9.1f}%"
+
+    default = comparison["default"]
+    lines.append(_row("fused (out)", default["fused"]))
+    lines.append(_row("pn_head", default["pn_head"]))
+    lines.append(_row("ipt_pn", default["ipt_pn"]))
+    head = default["pn_head"]
+    ipt = default["ipt_pn"]
+    lines.append("-" * 72)
+    lines.append(
+        "delta (pn_head - ipt_pn):  "
+        f"frame {(head['frame_f1'] - ipt['frame_f1']) * 100:+5.1f}pp  "
+        f"event {(head['event_f1'] - ipt['event_f1']) * 100:+5.1f}pp"
+    )
+
+    swept = comparison.get("swept")
+    if swept is not None:
+        lines.extend(
+            [
+                "-" * 72,
+                "@ swept per-class thresholds (PN uses sweep optimum)",
+            ]
+        )
+        lines.append(_row("fused (out)", swept["fused"]))
+        lines.append(_row("pn_head", swept["pn_head"]))
+        lines.append(_row("ipt_pn", swept["ipt_pn"]))
+        sh = swept["pn_head"]
+        si = swept["ipt_pn"]
+        lines.append("-" * 72)
+        lines.append(
+            "delta (pn_head - ipt_pn):  "
+            f"frame {(sh['frame_f1'] - si['frame_f1']) * 100:+5.1f}pp  "
+            f"event {(sh['event_f1'] - si['event_f1']) * 100:+5.1f}pp"
+        )
+
+    lines.append("=" * 72)
+    return "\n".join(lines)
+
+
+def pn_comparison_to_json_serializable(comparison: Dict) -> Dict:
+    out = {
+        "fusion_alpha": float(comparison["fusion_alpha"]),
+        "default": comparison["default"],
+    }
+    if comparison.get("swept") is not None:
+        out["swept"] = comparison["swept"]
+    return out
+
+
 def format_prepost_report(prepost: Dict) -> str:
     """Before / after onset post-processing (mir_eval note + frame)."""
     lines = [
@@ -993,6 +1207,8 @@ def format_full_evaluation_report(
             )
         )
     parts.append(format_threshold_sweep_report(bundle.get("threshold_sweep")))
+    if bundle.get("pn_comparison") is not None:
+        parts.append(format_pn_head_comparison_report(bundle["pn_comparison"]))
     parts.append(format_prepost_report(bundle["prepost"]))
     return "\n\n".join(p for p in parts if p)
 
@@ -1081,6 +1297,8 @@ def bundle_to_json_serializable(bundle: Dict) -> Dict:
         out["ipt_swept"] = metrics_to_json_serializable(bundle["ipt_swept_thresholds"])
     if bundle.get("threshold_sweep") is not None:
         out["threshold_sweep"] = bundle["threshold_sweep"]
+    if bundle.get("pn_comparison") is not None:
+        out["pn_comparison"] = pn_comparison_to_json_serializable(bundle["pn_comparison"])
     return out
 
 

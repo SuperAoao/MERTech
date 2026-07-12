@@ -2,6 +2,7 @@ import os
 import csv
 from glob import glob
 from dataclasses import dataclass
+from typing import List
 
 import numpy as np
 import librosa
@@ -24,7 +25,7 @@ from config_cbf import (
 class CBFTrack:
     player: str
     audio_path: str
-    csv_paths: list[str]
+    csv_paths: List[str]
 
 
 def list_players(root=DATASET_ROOT):
@@ -79,7 +80,7 @@ def _tech_from_tag(tag: str) -> str:
     return tag.split("_", 1)[1]
 
 
-def build_labels_for_track(audio_samples: np.ndarray, csv_paths: list[str]):
+def build_labels_for_track(audio_samples: np.ndarray, csv_paths: List[str]):
     """
     Returns:
       tech_label: (NUM_LABELS, n_steps) 0/1
@@ -154,7 +155,7 @@ def _chunk_label(mat: np.ndarray):
     return np.stack(chunks, axis=0)  # [N, C, s]
 
 
-def _collect_track_csvs(audio_path: str) -> list[str]:
+def _collect_track_csvs(audio_path: str) -> List[str]:
     """
     For a wav, collect:
     - same-stem csv (Iso)
@@ -171,8 +172,8 @@ def _collect_track_csvs(audio_path: str) -> list[str]:
     return csvs
 
 
-def list_tracks_for_players(players: list[str], root=DATASET_ROOT) -> list[CBFTrack]:
-    tracks: list[CBFTrack] = []
+def list_tracks_for_players(players: List[str], root=DATASET_ROOT) -> List[CBFTrack]:
+    tracks: List[CBFTrack] = []
     for player in players:
         for sub in ["Iso", "Piece"]:
             wavs = sorted(glob(os.path.join(root, player, sub, "*.wav")))
@@ -182,7 +183,7 @@ def list_tracks_for_players(players: list[str], root=DATASET_ROOT) -> list[CBFTr
     return tracks
 
 
-def load_cbf_players(players: list[str], root=DATASET_ROOT):
+def load_cbf_players(players: List[str], root=DATASET_ROOT):
     """
     Load CBF tracks for a set of players, returning chunked arrays:
       X: float32 [N, s_samples]

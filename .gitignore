@@ -918,3 +918,24 @@ Papers/.DS_Store
 Papers/VPT/.DS_Store
 Papers/VPT/IJCAI/.DS_Store
 .DS_Store
+5744336.zip
+CBFdataset.zip
+
+# Training outputs (checkpoints, metrics, test results)
+runs/
+data/model/
+data/results.md
+
+# Python bytecode
+__pycache__/
+*.pyc
+Guzheng_Tech99/data/validation/8_multi9898.pt
+Guzheng_Tech99/data/validation/12_multi9898.pt
+Guzheng_Tech99/data/validation/16_multi9898.pt
+Guzheng_Tech99/data/validation/29_multi9898.pt
+Guzheng_Tech99/data/validation/35_multi9898.pt
+Guzheng_Tech99/data/validation/63_multi9898.pt
+Guzheng_Tech99/data/validation/75_multi9898.pt
+Guzheng_Tech99/data/validation/81_multi9898.pt
+Guzheng_Tech99/data/validation/99_multi9898.pt
+Guzheng_Tech99/data/validation/105_multi9898.pt

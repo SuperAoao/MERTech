@@ -50,6 +50,15 @@ experiments:
     checkpoint: null
     notes: "FPT on IPT/pitch; onset from raw MERT. Ckpt=combined_onset (IPT+pitch+PN+onset peak)."
 
+  - id: fpt_pn_head_raw_bypass_tremolo
+    status: planned
+    config: configs/fpt_pn_head_raw_bypass_tremolo.yaml
+    run_dir: null
+    checkpoint: null
+    notes: >
+      FPT IPT/pitch; onset via FPT; PN head raw-MERT bypass (no FPT);
+      pn_fusion_alpha=1.0; eval tremolo_onset_suppress on.
+
   - id: fpt_tremolo_onset_suppress
     status: planned
     config: configs/fpt_tremolo_onset_suppress.yaml

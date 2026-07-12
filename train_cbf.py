@@ -3,6 +3,7 @@ import sys
 import datetime
 import random
 import json
+from typing import List
 
 import numpy as np
 import torch
@@ -27,7 +28,7 @@ def set_seed(seed: int = 42):
     torch.backends.cudnn.benchmark = False
 
 
-def build_player_folds(players: list[str]):
+def build_player_folds(players: List[str]):
     """
     5-fold CV with player-based 8:2 split (10 players -> 2 test players per fold).
     Default fold pairing: (1,2), (3,4), (5,6), (7,8), (9,10).

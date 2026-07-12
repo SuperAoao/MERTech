@@ -50,6 +50,7 @@ def default_experiment_dict() -> Dict[str, Any]:
             "fpt_num_heads": config_mod.FPT_NUM_HEADS,
             "fpt_dropout": config_mod.FPT_DROPOUT,
             "use_fpt_onset_bypass": config_mod.USE_FPT_ONSET_BYPASS,
+            "use_pn_head_bypass": config_mod.USE_PN_HEAD_BYPASS,
             "use_pn_head": config_mod.USE_PN_HEAD,
             "pn_head_context": config_mod.PN_HEAD_CONTEXT,
             "pn_head_hidden": config_mod.PN_HEAD_HIDDEN,
@@ -152,6 +153,11 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
     )
     if config_mod.USE_FPT_ONSET_BYPASS and not config_mod.USE_FPT:
         print("Warning: use_fpt_onset_bypass=True ignored because use_fpt=False")
+    config_mod.USE_PN_HEAD_BYPASS = bool(
+        model.get("use_pn_head_bypass", config_mod.USE_PN_HEAD_BYPASS)
+    )
+    if config_mod.USE_PN_HEAD_BYPASS and not config_mod.USE_FPT:
+        print("Warning: use_pn_head_bypass=True ignored because use_fpt=False")
 
     config_mod.USE_PN_HEAD = bool(model.get("use_pn_head", config_mod.USE_PN_HEAD))
     config_mod.PN_HEAD_CONTEXT = int(model.get("pn_head_context", config_mod.PN_HEAD_CONTEXT))
@@ -320,6 +326,75 @@ def find_best_checkpoint(run_dir: str | Path) -> Optional[Path]:
         return candidates[-1]
     legacy = sorted(run_dir.glob("checkpoints/best_e_*"), key=lambda p: p.stat().st_mtime)
     return legacy[-1] if legacy else None
+
+
+def parse_checkpoint_epoch(checkpoint_path: str | Path) -> Optional[int]:
+    """Parse training epoch from a filename like best_e_625."""
+    name = Path(checkpoint_path).name
+    if name.startswith("best_e_"):
+        try:
+            return int(name.split("_e_")[-1])
+        except ValueError:
+            return None
+    return None
+
+
+def load_metrics_jsonl(metrics_path: str | Path) -> List[Dict[str, Any]]:
+    path = Path(metrics_path)
+    if not path.exists():
+        return []
+    rows: List[Dict[str, Any]] = []
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def checkpoint_score_from_record(rec: Dict[str, Any], metric: str) -> float:
+    """Recompute checkpoint selection score from a metrics jsonl record."""
+    ipt = float(rec.get("legacy_ipt_frame_f1", rec.get("ipt_frame_f1", 0.0)))
+    pitch = float(rec.get("legacy_pitch_frame_f1", rec.get("pitch_frame_f1", 0.0)))
+    pn_f = float(rec.get("pn_frame_f1", 0.0))
+    pn_e = float(rec.get("pn_event_f1", 0.0))
+    onset = float(rec.get("onset_peak_f1", 0.0))
+    m = metric.lower()
+    if m == "pitch":
+        return pitch
+    if m == "combined":
+        return (ipt + pitch + pn_f + pn_e) / 4.0
+    if m == "combined_onset":
+        return (ipt + pitch + pn_f + pn_e + onset) / 5.0
+    if m == "pn_frame":
+        return (ipt + pitch + 2.0 * pn_f) / 4.0
+    if m == "ipt":
+        return ipt
+    return ipt
+
+
+def resume_training_state_from_jsonl(
+    metrics_path: str | Path,
+    metric: str,
+) -> tuple[int, float, int, Optional[int]]:
+    """
+    Derive resume loop state from ipt_metrics.jsonl under the given metric.
+
+    Returns:
+        start_epoch — continue training from this epoch (last logged + 1)
+        best_acc — best score seen so far under `metric`
+        last_best_epoch — epoch of that best score (for early stopping)
+        best_record_epoch — same as last_best_epoch when metrics exist
+    """
+    rows = load_metrics_jsonl(metrics_path)
+    if not rows:
+        return 1, 0.0, 1, None
+
+    best_row = max(rows, key=lambda r: checkpoint_score_from_record(r, metric))
+    best_acc = checkpoint_score_from_record(best_row, metric)
+    last_best_epoch = int(best_row["epoch"])
+    start_epoch = int(rows[-1]["epoch"]) + 1
+    return start_epoch, best_acc, last_best_epoch, last_best_epoch
 
 
 def resolve_config_for_run(run_dir: str | Path) -> Dict[str, Any]:

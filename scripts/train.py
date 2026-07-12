@@ -153,6 +153,13 @@ def main() -> None:
             config_mod.BEST_CHECKPOINT_METRIC,
         )
     )
+    print(
+        "[optimizer] fixed_optimizer_scheduler=%s | scheduler_eta_min_ratio=%.4f"
+        % (
+            config_mod.USE_FIXED_OPTIMIZER_SCHEDULER,
+            config_mod.SCHEDULER_ETA_MIN_RATIO,
+        )
+    )
     if config_mod.USE_PN_HEAD:
         print(
             "[PN head] context=%d hidden=%d fusion_alpha=%.2f "

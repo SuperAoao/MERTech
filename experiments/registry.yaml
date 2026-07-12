@@ -8,6 +8,13 @@ experiments:
     checkpoint: data/model/baseline/best_e_2225
     notes: "Pre-refactor baseline (no FPT, ckpt=ipt). Test PN event F1 ~51%."
 
+  - id: baseline_fixed_optimizer_schedular
+    status: planned
+    config: configs/baseline_fixed_optimizer_schedular.yaml
+    run_dir: null
+    checkpoint: null
+    notes: "Baseline no FPT; persistent SGD momentum and full-run cosine scheduler."
+
   - id: fpt_combined_v1
     status: done
     config: null

@@ -362,19 +362,46 @@ class Trainer:
         viz.line([[0.0]], [0], win="macro_note_f1_" + saveName, opts=dict(title="macro_note_f1_" + saveName, legend=['macro_note_f1']))
         best_acc = 0.0
         last_best_epoch = 1
+        use_fixed_optim = config_runtime.USE_FIXED_OPTIMIZER_SCHEDULER
+
+        def make_optimizer_scheduler(total_steps: int):
+            model_parameters = filter(lambda p: p.requires_grad, self.model.parameters())
+            optimizer = optim.SGD(
+                model_parameters, lr=lr, momentum=0.9, weight_decay=1e-4
+            )
+            scheduler = lr_scheduler.CosineAnnealingLR(
+                optimizer,
+                T_max=max(1, total_steps),
+                eta_min=lr * config_runtime.SCHEDULER_ETA_MIN_RATIO,
+            )
+            return optimizer, scheduler
+
+        optimizer = None
+        scheduler = None
+        two_step_optimizer_refreshed = False
+        if use_fixed_optim:
+            total_steps = self.epoch * len(tr_loader)
+            optimizer, scheduler = make_optimizer_scheduler(total_steps)
 
         for e in range(1, self.epoch + 1):
             if TWO_STEP and (e > LIN_EPOCH) and FREEZE_ALL:
                 for p in self.model.frontend.parameters():
                     p.requires_grad = True
                     self.model.frontend.model.feature_extractor._freeze_parameters()
+                if use_fixed_optim and not two_step_optimizer_refreshed:
+                    remaining_steps = (self.epoch - e + 1) * len(tr_loader)
+                    optimizer, scheduler = make_optimizer_scheduler(remaining_steps)
+                    two_step_optimizer_refreshed = True
 
-            model_parameters = filter(lambda p: p.requires_grad, self.model.parameters())
-            optimizer = optim.SGD(model_parameters, lr=lr, momentum=0.9, weight_decay=1e-4)
-            lrf = 0.01
-            epochs = 100
-            lf = lambda x: ((1 + math.cos(x * math.pi / epochs)) / 2) * (1 - lrf) + lrf
-            scheduler = lr_scheduler.LambdaLR(optimizer, lr_lambda=lf)
+            if not use_fixed_optim:
+                model_parameters = filter(lambda p: p.requires_grad, self.model.parameters())
+                optimizer = optim.SGD(
+                    model_parameters, lr=lr, momentum=0.9, weight_decay=1e-4
+                )
+                lrf = 0.01
+                epochs = 100
+                lf = lambda x: ((1 + math.cos(x * math.pi / epochs)) / 2) * (1 - lrf) + lrf
+                scheduler = lr_scheduler.LambdaLR(optimizer, lr_lambda=lf)
 
             loss_total_p = 0
             loss_total_i = 0

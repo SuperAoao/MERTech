@@ -67,6 +67,8 @@ def default_experiment_dict() -> Dict[str, Any]:
             "early_stopping": config_mod.EARLY_STOPPING,
             "enable_early_stopping": config_mod.ENABLE_EARLY_STOPPING,
             "best_checkpoint_metric": config_mod.BEST_CHECKPOINT_METRIC,
+            "use_fixed_optimizer_scheduler": config_mod.USE_FIXED_OPTIMIZER_SCHEDULER,
+            "scheduler_eta_min_ratio": config_mod.SCHEDULER_ETA_MIN_RATIO,
         },
         "loss": {
             "pitch_weight": config_mod.PITCH_LOSS_WEIGHT,
@@ -170,6 +172,15 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
     )
     config_mod.BEST_CHECKPOINT_METRIC = str(
         training.get("best_checkpoint_metric", config_mod.BEST_CHECKPOINT_METRIC)
+    )
+    config_mod.USE_FIXED_OPTIMIZER_SCHEDULER = bool(
+        training.get(
+            "use_fixed_optimizer_scheduler",
+            config_mod.USE_FIXED_OPTIMIZER_SCHEDULER,
+        )
+    )
+    config_mod.SCHEDULER_ETA_MIN_RATIO = float(
+        training.get("scheduler_eta_min_ratio", config_mod.SCHEDULER_ETA_MIN_RATIO)
     )
 
     config_mod.PITCH_LOSS_WEIGHT = float(loss.get("pitch_weight", config_mod.PITCH_LOSS_WEIGHT))

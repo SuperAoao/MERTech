@@ -48,6 +48,10 @@ PLUCKS_IDX = 1  # boxian / plucks row
 # Checkpoint / early stopping (overridden per experiment in configs/*.yaml)
 ENABLE_EARLY_STOPPING = True
 BEST_CHECKPOINT_METRIC = "combined"
+# Keep one optimizer/scheduler across the full run instead of recreating them
+# every epoch. Enable per experiment to compare against legacy behavior.
+USE_FIXED_OPTIMIZER_SCHEDULER = False
+SCHEDULER_ETA_MIN_RATIO = 0.01
 
 # Training loss: loss + PITCH_LOSS_WEIGHT * loss_p + ONSET_LOSS_WEIGHT * loss_o
 PITCH_LOSS_WEIGHT = 0.5

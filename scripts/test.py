@@ -31,6 +31,7 @@ from experiment_config import (  # noqa: E402
     load_experiment_config,
     load_sslnet_state_dict,
     resolve_config_for_run,
+    _is_eg_solo_dataset,
 )
 from load_data import load  # noqa: E402
 from metrics_ipt import (  # noqa: E402
@@ -165,9 +166,34 @@ def main() -> None:
     model.eval()
     print("finishing loading model")
 
-    wav_dir = config_mod.DATASET + "/data"
-    csv_dir = config_mod.DATASET + "/labels"
-    Xte, Yte, _, Yte_o, _, _ = load(wav_dir, csv_dir, test_groups, None, None)
+    if _is_eg_solo_dataset(config_mod.DATASET):
+        from load_data_eg_solo import load_eg_solo_split
+
+        split_path = getattr(config_mod, "SPLIT_FILE", None) or str(
+            REPO_ROOT / "data" / "splits" / "eg_solo" / "eg_solo_train_test_13.json"
+        )
+        if not os.path.isabs(split_path):
+            split_path = str(REPO_ROOT / split_path)
+        root = config_mod.dataset_dir()
+        if not os.path.isabs(root):
+            root = str(REPO_ROOT / root)
+        # EG_Solo uses one split name; --test-group may be "test" or "validation"
+        split_name = test_groups[0] if test_groups else "test"
+        print(
+            "[dataset] EG_Solo root=%s split=%s group=%s"
+            % (root, split_path, split_name)
+        )
+        Xte, Yte, _, Yte_o = load_eg_solo_split(
+            split_name,
+            split_path=split_path,
+            root=root,
+            pad_chunks=False,
+        )
+    else:
+        dataset_root = config_mod.dataset_dir()
+        wav_dir = os.path.join(dataset_root, "data")
+        csv_dir = os.path.join(dataset_root, "labels")
+        Xte, Yte, _, Yte_o, _, _ = load(wav_dir, csv_dir, test_groups, None, None)
     print("finishing loading dataset")
 
     processor = Wav2Vec2FeatureExtractor.from_pretrained(

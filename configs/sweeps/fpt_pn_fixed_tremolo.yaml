@@ -1,0 +1,35 @@
+# FPT hyperparameter grid over PN-head + fixed-optim + tremolo-suppress base.
+#
+# Fixed (see configs/fpt_hparam_search/base.yaml):
+#   best_checkpoint_metric=combined
+#   use_fixed_optimizer_scheduler=true
+#   use_fpt_onset_bypass=false
+#   use_pn_head_bypass=false
+#   use_pn_head=true
+#   tremolo_onset_suppress=true
+#
+# Grid (12 trials): levels x layers x heads, dropout fixed at 0.1
+#   fpt_levels:     [2, 3, 4]
+#   fpt_num_layers: [1, 2]
+#   fpt_num_heads:  [4, 8]
+#   fpt_dropout:    [0.1]
+#
+# Generate configs only:
+#   python scripts/sweep_train.py --sweep configs/sweeps/fpt_pn_fixed_tremolo.yaml --write-configs
+# Dry-run commands:
+#   python scripts/sweep_train.py --sweep configs/sweeps/fpt_pn_fixed_tremolo.yaml --dry-run
+# Run all sequentially:
+#   python scripts/sweep_train.py --sweep configs/sweeps/fpt_pn_fixed_tremolo.yaml
+#
+sweep_id: fpt_pn_fixed_tremolo
+base_config: configs/fpt_hparam_search/base.yaml
+output_dir: configs/fpt_hparam_search
+
+grid:
+  model.fpt_levels: [2, 3, 4]
+  model.fpt_num_layers: [1, 2]
+  model.fpt_num_heads: [4, 8]
+  model.fpt_dropout: [0.1]
+
+# experiment_id / filename pattern; placeholders match leaf keys under model.*
+trial_id_format: "fpt_hparam_L{fpt_levels}_N{fpt_num_layers}_H{fpt_num_heads}"

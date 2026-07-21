@@ -921,6 +921,13 @@ Papers/VPT/IJCAI/.DS_Store
 5744336.zip
 CBFdataset.zip
 
+# Dataset corpora (large audio/labels; keep datasets/README.md)
+datasets/*
+!datasets/README.md
+# Legacy roots (pre-migration)
+Guzheng_Tech99/
+CBFdataset/
+
 # Training outputs (checkpoints, metrics, test results)
 runs/
 data/model/

@@ -40,6 +40,7 @@ def default_experiment_dict() -> Dict[str, Any]:
     return {
         "experiment_id": "default",
         "seed": 42,
+        "datasets_root": config_mod.DATASETS_ROOT,
         "dataset": config_mod.DATASET,
         "model": {
             "url": config_mod.URL,
@@ -138,7 +139,12 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
     config_mod.EXPERIMENT_ID = experiment_id
     config_mod.RUN_DIR = run_dir
     config_mod.SEED = int(cfg.get("seed", 42))
+    config_mod.DATASETS_ROOT = str(
+        cfg.get("datasets_root", config_mod.DATASETS_ROOT)
+    )
     config_mod.DATASET = cfg.get("dataset", config_mod.DATASET)
+    if "split_file" in cfg:
+        config_mod.SPLIT_FILE = str(cfg["split_file"])
 
     config_mod.URL = url
     config_mod.MERT_SAMPLE_RATE = 24000 if "MERT" in url else 16000
@@ -260,6 +266,54 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
 
     if runtime.get("cuda_device") is not None:
         os.environ["CUDA_VISIBLE_DEVICES"] = str(runtime["cuda_device"])
+
+    if _is_eg_solo_dataset(config_mod.DATASET):
+        apply_eg_solo_dataset_overrides(cfg)
+
+
+def _is_eg_solo_dataset(dataset: str) -> bool:
+    name = str(dataset).replace("\\", "/").rstrip("/")
+    return name == "EG_Solo" or name.endswith("/EG_Solo")
+
+
+def apply_eg_solo_dataset_overrides(cfg: Dict[str, Any]) -> None:
+    """
+    Switch label geometry / metrics names to EG_Solo (9 techniques, MIDI 52-98).
+    Keeps satellite modules (fit, metrics_ipt) in sync with mutated config globals.
+    """
+    import config_eg_solo as eg
+    import fit as fit_mod
+    import metrics_ipt
+
+    config_mod.NUM_LABELS = eg.NUM_LABELS
+    config_mod.MIN_MIDI = eg.MIN_MIDI
+    config_mod.MAX_MIDI = eg.MAX_MIDI
+    config_mod.BATCH_SIZE = int(cfg.get("training", {}).get("batch_size", eg.BATCH_SIZE))
+    if not getattr(config_mod, "SPLIT_FILE", None):
+        config_mod.SPLIT_FILE = str(cfg.get("split_file", eg.SPLIT_FILE))
+
+    # EG_Solo has no PN head / guzheng tremolo semantics by default.
+    config_mod.USE_PN_HEAD = False
+    config_mod.USE_PN_HEAD_BYPASS = False
+    config_mod.EVAL_TREMOLO_ONSET_SUPPRESS = False
+    if "failure_focus_classes" not in cfg.get("eval", {}):
+        config_mod.FAILURE_FOCUS_CLASSES = [4, 6, 8]
+
+    metrics_ipt.NUM_LABELS = eg.NUM_LABELS
+    metrics_ipt.IPT_NAMES = list(eg.EG_TECHNIQUES)
+    fit_mod.NUM_LABELS = eg.NUM_LABELS
+    fit_mod.MIN_MIDI = eg.MIN_MIDI
+    fit_mod.MAX_MIDI = eg.MAX_MIDI
+
+    print(
+        "[dataset] EG_Solo overrides: NUM_LABELS=%d MIN_MIDI=%d MAX_MIDI=%d split=%s"
+        % (
+            config_mod.NUM_LABELS,
+            config_mod.MIN_MIDI,
+            config_mod.MAX_MIDI,
+            config_mod.SPLIT_FILE,
+        )
+    )
 
 
 def build_run_dir(cfg: Dict[str, Any], runs_root: str | Path = DEFAULT_RUNS_ROOT) -> Path:

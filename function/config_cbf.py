@@ -2,7 +2,7 @@
 import torch
 
 # Dataset description
-DATASET_ROOT = "CBFdataset"
+DATASET_ROOT = "datasets/CBFdataset"
 CBF_NUM_PLAYERS = 10
 CBF_TOTAL_WAVS = 80  # monophonic CBF performances
 CBF_TOTAL_HOURS = 2.6

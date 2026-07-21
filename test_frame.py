@@ -33,8 +33,9 @@ def start_test():
 
     print('finishing loading model')
 
-    wav_dir = DATASET + '/data'
-    csv_dir = DATASET + '/labels'
+    dataset_root = dataset_dir()
+    wav_dir = os.path.join(dataset_root, "data")
+    csv_dir = os.path.join(dataset_root, "labels")
     test_group = ['test']
     Xte, Yte, Yte_p, Yte_o,  _, _ = load(wav_dir, csv_dir, test_group, None, None)
     print ('finishing loading dataset')

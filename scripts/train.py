@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from experiment_config import (  # noqa: E402
     parse_checkpoint_epoch,
     resume_training_state_from_jsonl,
     snapshot_run,
+    _is_eg_solo_dataset,
 )
 from fit import Trainer  # noqa: E402
 from lib import Data2Torch2  # noqa: E402
@@ -71,8 +73,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--runs-root",
         type=str,
-        default=str(REPO_ROOT / "runs" / "guzheng"),
-        help="Root directory for auto-generated run folders",
+        default=None,
+        help="Root directory for auto-generated run folders "
+        "(default: runs/guzheng or runs/eg_solo by dataset)",
     )
     parser.add_argument(
         "--resume",
@@ -85,7 +88,71 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Checkpoint path for --resume (default: newest best_e_* in run-dir)",
     )
+    parser.add_argument(
+        "--no-test",
+        action="store_true",
+        help="Skip automatic post-training test (default: run scripts/test.py --run <run_dir>)",
+    )
     return parser.parse_args()
+
+
+def load_guzheng_arrays():
+    dataset_root = config_mod.dataset_dir()
+    wav_dir = os.path.join(dataset_root, "data")
+    csv_dir = os.path.join(dataset_root, "labels")
+    Xtr, Ytr, Ytr_p, Ytr_o, avg, std = load(wav_dir, csv_dir, ["train"])
+    Xva, Yva, Yva_p, Yva_o, _, _ = load(wav_dir, csv_dir, ["validation"], avg, std)
+    return Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o
+
+
+def resolve_eg_solo_split_path(cfg: dict) -> str:
+    split_path = getattr(config_mod, "SPLIT_FILE", None) or cfg.get(
+        "split_file",
+        "data/splits/eg_solo/eg_solo_train_test_13.json",
+    )
+    split_path = str(split_path)
+    if not os.path.isabs(split_path):
+        split_path = str(REPO_ROOT / split_path)
+    return split_path
+
+
+def load_eg_solo_arrays(cfg: dict):
+    from load_data_eg_solo import load_eg_solo_split
+
+    split_path = resolve_eg_solo_split_path(cfg)
+    root = config_mod.dataset_dir()
+    if not os.path.isabs(root):
+        root = str(REPO_ROOT / root)
+    # No held-out validation: former val is in train; checkpoint selection uses test.
+    eval_split = str(cfg.get("eval_split", "test"))
+    if eval_split not in ("test", "validation", "val", "train"):
+        raise ValueError("EG_Solo eval_split must be test|validation|train, got %r" % eval_split)
+    print(
+        "[dataset] EG_Solo root=%s split=%s eval_split=%s (ckpt selection)"
+        % (root, split_path, eval_split)
+    )
+    Xtr, Ytr, Ytr_p, Ytr_o = load_eg_solo_split(
+        "train", split_path=split_path, root=root, pad_chunks=True
+    )
+    Xva, Yva, Yva_p, Yva_o = load_eg_solo_split(
+        eval_split, split_path=split_path, root=root, pad_chunks=True
+    )
+    return Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o
+
+
+def default_runs_root_for_dataset(dataset: str) -> Path:
+    if _is_eg_solo_dataset(dataset):
+        return REPO_ROOT / "runs" / "eg_solo"
+    return REPO_ROOT / "runs" / "guzheng"
+
+
+def run_post_train_test(run_dir: Path) -> int:
+    """Evaluate the run's best checkpoint on the test split. Returns process exit code."""
+    test_py = ROOT / "scripts" / "test.py"
+    cmd = [sys.executable, str(test_py), "--run", str(run_dir)]
+    print("[post-train] " + " ".join(cmd))
+    result = subprocess.run(cmd, cwd=str(ROOT))
+    return int(result.returncode)
 
 
 def main() -> None:
@@ -96,12 +163,9 @@ def main() -> None:
 
     cfg = load_experiment_config(config_path)
     training = cfg["training"]
-
-    if args.run_dir:
-        run_dir = Path(args.run_dir).resolve()
-        run_dir.mkdir(parents=True, exist_ok=True)
-    else:
-        run_dir = build_run_dir(cfg, runs_root=args.runs_root)
+    runs_root = args.runs_root or str(
+        default_runs_root_for_dataset(str(cfg.get("dataset", "Guzheng_Tech99")))
+    )
 
     if args.run_dir:
         run_dir = Path(args.run_dir).resolve()
@@ -109,7 +173,7 @@ def main() -> None:
     else:
         if args.resume:
             raise ValueError("--resume requires --run-dir pointing to an existing run")
-        run_dir = build_run_dir(cfg, runs_root=args.runs_root)
+        run_dir = build_run_dir(cfg, runs_root=runs_root)
 
     apply_experiment_config(cfg, run_dir=str(run_dir))
     snapshot_run(cfg, run_dir, config_path, argv=sys.argv)
@@ -163,10 +227,10 @@ def main() -> None:
     if not out_model_fn.endswith(os.sep):
         out_model_fn += os.sep
 
-    wav_dir = config_mod.DATASET + "/data"
-    csv_dir = config_mod.DATASET + "/labels"
-    Xtr, Ytr, Ytr_p, Ytr_o, avg, std = load(wav_dir, csv_dir, ["train"])
-    Xva, Yva, Yva_p, Yva_o, _, _ = load(wav_dir, csv_dir, ["validation"], avg, std)
+    if _is_eg_solo_dataset(config_mod.DATASET):
+        Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o = load_eg_solo_arrays(cfg)
+    else:
+        Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o = load_guzheng_arrays()
     print("finishing data loading...")
 
     processor = Wav2Vec2FeatureExtractor.from_pretrained(
@@ -280,7 +344,21 @@ def main() -> None:
     print("Run finished. run_dir=%s" % run_dir)
     if best_ckpt:
         print("Best checkpoint: %s" % best_ckpt)
-    print("Test with: python scripts/test.py --run %s" % run_dir)
+    else:
+        print("No best checkpoint found under %s" % run_dir)
+
+    if args.no_test:
+        print("Skipping post-train test (--no-test).")
+        print("Test with: python scripts/test.py --run %s" % run_dir)
+        return
+
+    if best_ckpt is None:
+        print("Skipping post-train test: no best checkpoint to evaluate.")
+        return
+
+    test_rc = run_post_train_test(run_dir)
+    if test_rc != 0:
+        raise SystemExit(test_rc)
 
 
 if __name__ == "__main__":

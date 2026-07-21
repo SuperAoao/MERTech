@@ -1,4 +1,9 @@
 #config
+from __future__ import annotations
+
+import os
+from typing import Optional
+
 import torch
 
 # --- Experiment metadata (set by scripts/train.py via experiment_config) ---
@@ -62,7 +67,28 @@ PN_HEAD_LOSS_WEIGHT = 2.0
 PN_HEAD_POS_WEIGHT = 5.0  # BCE weight on positive PN frames
 
 saveName = "mul_onset7_pitch_IPT_share_weight_weighted_loss-" + URL.split("/")[-1] #name of the model to save and load
+# Dataset id under DATASETS_ROOT (e.g. datasets/Guzheng_Tech99). May also be an
+# absolute path or an already-rooted relative path.
+DATASETS_ROOT = "datasets"
 DATASET = "Guzheng_Tech99"
+SPLIT_FILE = None  # optional path; used by EG_Solo (and similar) native loaders
+
+
+def dataset_dir(
+    dataset: Optional[str] = None, datasets_root: Optional[str] = None
+) -> str:
+    """Resolve on-disk dataset directory from id or path."""
+    name = DATASET if dataset is None else dataset
+    root = DATASETS_ROOT if datasets_root is None else datasets_root
+    if not name:
+        raise ValueError("dataset name is empty")
+    if os.path.isabs(name):
+        return name
+    norm = name.replace("\\", "/")
+    root_norm = root.replace("\\", "/").rstrip("/")
+    if norm == root_norm or norm.startswith(root_norm + "/"):
+        return name
+    return os.path.join(root, name)
 
 MIN_MIDI = 36 #音域内最低音的midi值 C2 36
 MAX_MIDI = 87 #音域内最高音的midi值 Eb6 87

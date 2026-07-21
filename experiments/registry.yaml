@@ -65,3 +65,33 @@ experiments:
     run_dir: null
     checkpoint: null
     notes: "Eval-only tremolo onset suppression (same pitch); ablation via eval.tremolo_onset_suppress."
+
+  - id: fpt_pn_fixed_tremolo_hparam
+    status: planned
+    config: configs/fpt_hparam_search/base.yaml
+    sweep: configs/sweeps/fpt_pn_fixed_tremolo.yaml
+    run_dir: null
+    checkpoint: null
+    notes: >
+      FPT hparam search (12 trials: levels{2,3,4} x layers{1,2} x heads{4,8}, dropout=0.1).
+      Fixed: ckpt=combined, fixed optimizer/scheduler ON, PN head ON,
+      onset bypass OFF, PN head bypass OFF, tremolo suppress ON.
+      Launch: python scripts/sweep_train.py --sweep configs/sweeps/fpt_pn_fixed_tremolo.yaml
+
+  - id: eg_solo_baseline
+    status: planned
+    config: configs/eg_solo/baseline.yaml
+    run_dir: null
+    checkpoint: null
+    notes: >
+      EG_Solo MERTech baseline (no FPT). Native loader: audio/ + note_label + tech_label.
+      Split: 59 train / 13 test (val folded into train); ckpt selection on test (ipt).
+
+  - id: eg_solo_fpt
+    status: planned
+    config: configs/eg_solo/fpt.yaml
+    run_dir: null
+    checkpoint: null
+    notes: >
+      EG_Solo + default FPT (levels=3, layers=1, heads=8, dropout=0.1).
+      Same split as eg_solo_baseline (train on non-test; select on test). Ckpt=ipt.

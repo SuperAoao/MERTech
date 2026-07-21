@@ -9,7 +9,7 @@
 | 层级 | 目录 | 职责 |
 |------|------|------|
 | **配置层** | `configs/` | 实验超参 YAML，不改代码即可切换实验 |
-| **Run 层** | `runs/guzheng/` | 每次训练的自包含目录（快照、checkpoint、指标、测试结果） |
+| **Run 层** | `runs/guzheng/`、`runs/eg_solo/` | 每次训练的自包含目录（快照、checkpoint、指标、测试结果） |
 | **Registry 层** | `experiments/registry.yaml` | 实验总表，记录 run 路径、checkpoint、备注与关键结果 |
 
 核心代码仍在 `function/`（`model.py`、`fit.py`、`metrics_ipt.py` 等），由 `function/experiment_config.py` 把 YAML 写入 `function/config.py` 的运行时变量。
@@ -49,6 +49,17 @@ python scripts/train.py --config configs/fpt_pn_head.yaml
 # FPT onset + PN head raw-MERT bypass + tremolo suppress (see configs/fpt_pn_head_raw_bypass_tremolo.yaml)
 python scripts/train.py --config configs/fpt_pn_head_raw_bypass_tremolo.yaml
 
+# FPT 超参搜索（PN head + fixed optim + tremolo；无 onset/PN bypass；ckpt=combined）
+# 单试验（默认点 L3/N1/H8）：
+python scripts/train.py --config configs/fpt_hparam_search/fpt_hparam_L3_N1_H8.yaml
+# 全网格 12 组（levels×layers×heads）：
+python scripts/sweep_train.py --sweep configs/sweeps/fpt_pn_fixed_tremolo.yaml --dry-run
+python scripts/sweep_train.py --sweep configs/sweeps/fpt_pn_fixed_tremolo.yaml
+
+# EG_Solo（原生 audio/ + note_label + tech_label；59 train / 13 test；ckpt=ipt on test）
+python scripts/train.py --config configs/eg_solo/baseline.yaml
+python scripts/train.py --config configs/eg_solo/fpt.yaml
+
 # 指定输出目录（不自动建 runs/guzheng/...）
 python scripts/train.py --config configs/baseline.yaml --run-dir runs/guzheng/my_manual_run
 ```
@@ -60,6 +71,9 @@ python scripts/train.py --config configs/baseline.yaml --run-dir runs/guzheng/my
 ```bash
 # 推荐：从 run 目录读 config 快照，自动找 best_e_*
 python scripts/test.py --run runs/guzheng/2026-06-18_fpt_combined_pn
+
+# EG_Solo run
+python scripts/test.py --run runs/eg_solo/2026-07-20_eg_solo_baseline
 
 # 指定 checkpoint
 python scripts/test.py --run runs/guzheng/2026-06-18_fpt_combined_pn \
@@ -94,7 +108,7 @@ python scripts/test.py --help
 ```yaml
 experiment_id: baseline
 seed: 42
-dataset: Guzheng_Tech99
+dataset: Guzheng_Tech99   # id under datasets/ (see datasets/README.md)
 
 model:
   url: m-a-p/MERT-v1-95M

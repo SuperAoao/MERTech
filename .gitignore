@@ -946,3 +946,9 @@ Guzheng_Tech99/data/validation/75_multi9898.pt
 Guzheng_Tech99/data/validation/81_multi9898.pt
 Guzheng_Tech99/data/validation/99_multi9898.pt
 Guzheng_Tech99/data/validation/105_multi9898.pt
+
+# Local soundfonts (large binaries; keep README only)
+assets/soundfonts/*.sf2
+assets/soundfonts/*.rar
+assets/soundfonts/*.zip
+assets/soundfonts/*.7z

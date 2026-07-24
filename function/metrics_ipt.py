@@ -201,6 +201,65 @@ def dominant_pitch_bin(
     return bin_idx
 
 
+def align_onset_peaks_into_tremolo(
+    onset_prob: np.ndarray,
+    tremolo_prob: np.ndarray,
+    *,
+    onset_th: float,
+    tremolo_th: float,
+    lookback_frames: int,
+) -> np.ndarray:
+    """
+    If a tremolo region has no rising-edge peak inside, move the latest onset peak
+    in ``[start - lookback, start)`` onto the region start (eval decode only).
+
+    Addresses the common failure where the shared onset fires a few frames before
+    tremolo frame activation, so ``extract_notes`` never opens a tremolo event.
+    """
+    if lookback_frames <= 0:
+        return np.asarray(onset_prob, dtype=np.float32)
+
+    orig_shape = onset_prob.shape
+    out = np.asarray(onset_prob, dtype=np.float32).copy()
+    if out.ndim == 1:
+        out = out.reshape(1, -1)
+
+    o = out.reshape(-1)
+    tr = np.asarray(tremolo_prob, dtype=np.float32).reshape(-1)
+    t_len = min(o.shape[0], tr.shape[0])
+    if t_len == 0:
+        return np.asarray(onset_prob, dtype=np.float32)
+
+    o = o[:t_len].copy()
+    tr = tr[:t_len]
+    trem = tr > tremolo_th
+    d = np.diff(trem.astype(np.int8), prepend=0, append=0)
+    starts = np.flatnonzero(d == 1)
+    ends = np.flatnonzero(d == -1)
+    peaks = set(onset_peak_indices((o > onset_th).astype(np.uint8)).tolist())
+
+    for start, end in zip(starts.tolist(), ends.tolist()):
+        if any(start <= p < end for p in peaks):
+            continue
+        cands = [p for p in peaks if start - lookback_frames <= p < start]
+        if not cands:
+            continue
+        src = max(cands)
+        src_val = float(o[src])
+        # Clear rising edge at src (and avoid leaving a plateau that still peaks).
+        o[src] = min(o[src], onset_th)
+        if start > 0:
+            o[start - 1] = min(o[start - 1], onset_th)
+        o[start] = max(src_val, onset_th + 1e-3)
+        peaks.discard(src)
+        peaks.add(start)
+
+    out.reshape(-1)[:t_len] = o
+    if len(orig_shape) == 1:
+        return out.reshape(-1)
+    return out
+
+
 def suppress_tremolo_onsets_same_pitch(
     onset_prob: np.ndarray,
     tremolo_prob: np.ndarray,
@@ -290,6 +349,7 @@ def onset_for_class_event_extraction(
     tremolo_onset_suppress_pitch_th: float,
     onset_th: float,
     frame_th: float,
+    tremolo_onset_suppress_align_lookback: int = 0,
 ) -> np.ndarray:
     """Optionally apply tremolo onset suppression before per-class event extraction."""
     if (
@@ -299,8 +359,15 @@ def onset_for_class_event_extraction(
         and pitch_prob is not None
     ):
         tremolo_ch = ipt_prob[TREMOLO_IDX : TREMOLO_IDX + 1]
-        return suppress_tremolo_onsets_same_pitch(
+        aligned = align_onset_peaks_into_tremolo(
             onset_prob,
+            tremolo_ch,
+            onset_th=onset_th,
+            tremolo_th=frame_th,
+            lookback_frames=int(tremolo_onset_suppress_align_lookback),
+        )
+        return suppress_tremolo_onsets_same_pitch(
+            aligned,
             tremolo_ch,
             pitch_prob,
             onset_th=onset_th,
@@ -392,6 +459,7 @@ def evaluate_ipt_chunks(
     pred_pitch_chunks: Optional[Sequence[np.ndarray]] = None,
     tremolo_onset_suppress: bool = False,
     tremolo_onset_suppress_pitch_th: float = 0.5,
+    tremolo_onset_suppress_align_lookback: int = 0,
 ) -> Dict:
     """
     Compute frame / event MI-F1 and MA-F1 on validation chunks.
@@ -482,6 +550,7 @@ def evaluate_ipt_chunks(
                 for_estimates=True,
                 tremolo_onset_suppress=tremolo_onset_suppress,
                 tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+                tremolo_onset_suppress_align_lookback=tremolo_onset_suppress_align_lookback,
                 onset_th=oth,
                 frame_th=fth,
             )
@@ -573,6 +642,7 @@ def evaluate_ipt_chunks(
             "onset_tolerance": onset_tolerance,
             "tremolo_onset_suppress": tremolo_onset_suppress,
             "tremolo_onset_suppress_pitch_th": tremolo_onset_suppress_pitch_th,
+            "tremolo_onset_suppress_align_lookback": tremolo_onset_suppress_align_lookback,
         },
         "n_chunks": n_chunks,
         "chunk_event_f1": chunk_event_f1,
@@ -592,6 +662,7 @@ def _event_f1_for_class_concat(
     pred_pitch_chunks: Optional[Sequence[np.ndarray]] = None,
     tremolo_onset_suppress: bool = False,
     tremolo_onset_suppress_pitch_th: float = 0.5,
+    tremolo_onset_suppress_align_lookback: int = 0,
 ) -> float:
     ref_events_c: List[Tuple[np.ndarray, np.ndarray, float]] = []
     est_events_c: List[Tuple[np.ndarray, np.ndarray, float]] = []
@@ -626,6 +697,7 @@ def _event_f1_for_class_concat(
             for_estimates=True,
             tremolo_onset_suppress=tremolo_onset_suppress,
             tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+                tremolo_onset_suppress_align_lookback=tremolo_onset_suppress_align_lookback,
             onset_th=onset_th,
             frame_th=frame_th,
         )
@@ -665,6 +737,7 @@ def sweep_thresholds_per_class(
     pred_pitch_chunks: Optional[Sequence[np.ndarray]] = None,
     tremolo_onset_suppress: bool = False,
     tremolo_onset_suppress_pitch_th: float = 0.5,
+    tremolo_onset_suppress_align_lookback: int = 0,
 ) -> Dict:
     """Grid search onset_th x frame_th per class; maximize class event F1."""
     if grid is None:
@@ -694,6 +767,7 @@ def sweep_thresholds_per_class(
                     pred_pitch_chunks=pred_pitch_chunks,
                     tremolo_onset_suppress=tremolo_onset_suppress,
                     tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+                tremolo_onset_suppress_align_lookback=tremolo_onset_suppress_align_lookback,
                 )
                 if f1 > best_f1_c:
                     best_f1_c, best_ot, best_ft = f1, float(onset_th), float(frame_th)
@@ -805,6 +879,7 @@ def run_full_validation_metrics(
     pred_pitch_chunks: Optional[Sequence[np.ndarray]] = None,
     tremolo_onset_suppress: bool = False,
     tremolo_onset_suppress_pitch_th: float = 0.5,
+    tremolo_onset_suppress_align_lookback: int = 0,
 ) -> Dict:
     """IPT table metrics + threshold sweep + before/after note metrics."""
     if tremolo_onset_suppress and pred_pitch_chunks is None:
@@ -829,6 +904,7 @@ def run_full_validation_metrics(
             pred_pitch_chunks=pred_pitch_chunks,
             tremolo_onset_suppress=tremolo_onset_suppress,
             tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+                tremolo_onset_suppress_align_lookback=tremolo_onset_suppress_align_lookback,
         )
         onset_th_pc = sweep["onset_th_per_class"]
         frame_th_pc = sweep["frame_th_per_class"]
@@ -846,6 +922,7 @@ def run_full_validation_metrics(
         pred_pitch_chunks=pred_pitch_chunks,
         tremolo_onset_suppress=tremolo_onset_suppress,
         tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+                tremolo_onset_suppress_align_lookback=tremolo_onset_suppress_align_lookback,
     )
     ipt_tuned = evaluate_ipt_chunks(
         pred_ipt_chunks,
@@ -861,6 +938,7 @@ def run_full_validation_metrics(
         pred_pitch_chunks=pred_pitch_chunks,
         tremolo_onset_suppress=tremolo_onset_suppress,
         tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+                tremolo_onset_suppress_align_lookback=tremolo_onset_suppress_align_lookback,
     ) if sweep is not None else ipt_default
 
     prepost = evaluate_note_prepost(
@@ -904,6 +982,7 @@ def _pn_class_metrics_from_chunks(
     pred_pitch_chunks: Optional[Sequence[np.ndarray]] = None,
     tremolo_onset_suppress: bool = False,
     tremolo_onset_suppress_pitch_th: float = 0.5,
+    tremolo_onset_suppress_align_lookback: int = 0,
 ) -> Dict[str, float]:
     """PN-only frame/event F1 from a full IPT prediction tensor."""
     metrics = evaluate_ipt_chunks(
@@ -920,6 +999,7 @@ def _pn_class_metrics_from_chunks(
         pred_pitch_chunks=pred_pitch_chunks,
         tremolo_onset_suppress=tremolo_onset_suppress,
         tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+                tremolo_onset_suppress_align_lookback=tremolo_onset_suppress_align_lookback,
     )
     return {
         "frame_f1": float(metrics["frame"]["per_class_f1"][pn_idx]),
@@ -945,6 +1025,7 @@ def run_pn_head_comparison_metrics(
     pred_pitch_chunks: Optional[Sequence[np.ndarray]] = None,
     tremolo_onset_suppress: bool = False,
     tremolo_onset_suppress_pitch_th: float = 0.5,
+    tremolo_onset_suppress_align_lookback: int = 0,
 ) -> Dict:
     """
     Compare PN class metrics: fused output vs PN-head-only vs IPT-backbone PN channel.
@@ -956,6 +1037,7 @@ def run_pn_head_comparison_metrics(
         pred_pitch_chunks=pred_pitch_chunks,
         tremolo_onset_suppress=tremolo_onset_suppress,
         tremolo_onset_suppress_pitch_th=tremolo_onset_suppress_pitch_th,
+                tremolo_onset_suppress_align_lookback=tremolo_onset_suppress_align_lookback,
     )
 
     default = {
@@ -1316,6 +1398,7 @@ def format_ipt_test_report(
     th = bundle.get("ipt_default_thresholds", {}).get("thresholds", {})
     tremolo_sup = th.get("tremolo_onset_suppress", False)
     tremolo_pitch_th = th.get("tremolo_onset_suppress_pitch_th", 0.5)
+    tremolo_align = th.get("tremolo_onset_suppress_align_lookback", 0)
     header = [
         f"model_name      : {model_name}",
         f"checkpoint      : {checkpoint_path}",
@@ -1323,7 +1406,7 @@ def format_ipt_test_report(
         f"dataset         : {dataset}",
         f"test_split      : {test_group}",
         f"n_chunks        : {n_chunks}",
-        f"tremolo_onset_suppress : {tremolo_sup} (pitch_th={tremolo_pitch_th})",
+        f"tremolo_onset_suppress : {tremolo_sup} (pitch_th={tremolo_pitch_th}, align_lookback={tremolo_align})",
         "",
     ]
     body = format_full_evaluation_report(bundle)

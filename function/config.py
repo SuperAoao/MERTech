@@ -105,6 +105,9 @@ EVAL_EVENT_GAP_SECONDS = 1.0
 TREMOLO_IDX = 5
 EVAL_TREMOLO_ONSET_SUPPRESS = False
 EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD = 0.5
+# Move onset peaks that fall just before a tremolo region into the region start
+# (frames). 0 disables. Used only when EVAL_TREMOLO_ONSET_SUPPRESS is on.
+EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK = 0
 
 # Per-class threshold sweep on validation (onset_th x frame_th grid)
 THRESHOLD_SWEEP_VALUES = [0.3, 0.4, 0.5, 0.6]

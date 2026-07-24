@@ -322,6 +322,9 @@ class Trainer:
             tremolo_onset_suppress_pitch_th=(
                 config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD
             ),
+            tremolo_onset_suppress_align_lookback=(
+                config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK
+            ),
         )
 
         if collect_pn_ablation and pred_pn_head_chunks:
@@ -344,6 +347,9 @@ class Trainer:
                 tremolo_onset_suppress=config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS,
                 tremolo_onset_suppress_pitch_th=(
                     config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD
+                ),
+                tremolo_onset_suppress_align_lookback=(
+                    config_runtime.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK
                 ),
             )
 

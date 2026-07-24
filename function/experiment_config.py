@@ -94,6 +94,7 @@ def default_experiment_dict() -> Dict[str, Any]:
             "tremolo_onset_suppress": {
                 "enabled": config_mod.EVAL_TREMOLO_ONSET_SUPPRESS,
                 "pitch_threshold": config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+                "align_lookback_frames": config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK,
             },
         },
         "runtime": {
@@ -250,6 +251,12 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
                 config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
             )
         )
+        config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK = int(
+            eval_cfg.get(
+                "tremolo_onset_suppress_align_lookback_frames",
+                config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK,
+            )
+        )
     else:
         config_mod.EVAL_TREMOLO_ONSET_SUPPRESS = bool(
             tremolo_suppress.get("enabled", config_mod.EVAL_TREMOLO_ONSET_SUPPRESS)
@@ -258,6 +265,12 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
             tremolo_suppress.get(
                 "pitch_threshold",
                 config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+            )
+        )
+        config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK = int(
+            tremolo_suppress.get(
+                "align_lookback_frames",
+                config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK,
             )
         )
 

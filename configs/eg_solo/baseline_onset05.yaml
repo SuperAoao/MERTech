@@ -1,0 +1,40 @@
+# EG_Solo MERTech baseline (no FPT), protocol-matched to eg_solo_fpt:
+#   max_epochs=4000, early_stopping=300, eval_split=test, ckpt=ipt
+# Difference vs FPT / vs old baseline_02: onset_weight=0.5 (pitch_weight stays 0.5).
+experiment_id: eg_solo_baseline_onset05
+seed: 42
+dataset: EG_Solo
+split_file: data/splits/eg_solo/eg_solo_train_test_13.json
+eval_split: test
+
+model:
+  url: m-a-p/MERT-v1-95M
+  freeze_all: false
+  use_fpt: false
+
+training:
+  lr: 1.0e-3
+  max_epochs: 4000
+  batch_size: 10
+  validation_interval: 5
+  save_interval: 100
+  early_stopping: 300
+  enable_early_stopping: true
+  best_checkpoint_metric: ipt
+
+loss:
+  pitch_weight: 0.5
+  onset_weight: 0.5
+
+eval:
+  onset_threshold: 0.5
+  frame_threshold: 0.5
+  onset_tolerance: 0.05
+  event_gap_seconds: 1.0
+  threshold_sweep_every_epoch: true
+  failure_inspection: true
+  failure_focus_classes: [4, 6, 8]
+
+runtime:
+  cuda_device: "0"
+  use_visdom: false

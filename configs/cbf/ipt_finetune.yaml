@@ -1,0 +1,26 @@
+# MERTech IPT_finetune baseline on CBFdataset (Li et al., 2023, Table 1/2).
+# Single-task IPT head (one-layer 512-unit MLP), MERT CNN extractor frozen, no onset / pitch.
+# Trainer mirrors the Guzheng baseline (configs/baseline.yaml): per-epoch SGD + per-batch
+# cosine, long training, best checkpoint on inner-validation IPT frame micro-F1.
+experiment_id: cbf_ipt_finetune
+seed: 42
+dataset: CBFdataset
+split_file: data/splits/cbf_player_folds_8_2_5fold_innerval.json
+
+model:
+  type: ipt_finetune
+  url: m-a-p/MERT-v1-95M
+  freeze_all: false
+
+training:
+  lr: 1.0e-3
+  batch_size: 10
+  scheduler: legacy_per_epoch
+  max_epochs: 2000
+  validation_interval: 5
+  early_stopping: 300
+  use_onset_loss: false
+
+eval:
+  frame_threshold: 0.5
+  onset_tolerance: 0.05

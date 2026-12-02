@@ -23,6 +23,8 @@ class TemporalPyramidTransformer(nn.Module):
         num_layers_per_level: int = 1,
         nhead: int = 8,
         dropout: float = 0.1,
+        res_gate_mode: Optional[str] = None,
+        res_gate_value: Optional[float] = None,
     ):
         super().__init__()
         if num_levels < 1:
@@ -32,6 +34,15 @@ class TemporalPyramidTransformer(nn.Module):
 
         self.d_model = d_model
         self.num_levels = num_levels
+        mode = (res_gate_mode or getattr(config, "FPT_RES_GATE_MODE", "learnable")).lower()
+        if mode not in ("learnable", "fixed"):
+            raise ValueError(f"res_gate_mode must be learnable|fixed, got {mode!r}")
+        self.res_gate_mode = mode
+        self.res_gate_value = float(
+            res_gate_value
+            if res_gate_value is not None
+            else getattr(config, "FPT_RES_GATE_VALUE", 1.0)
+        )
 
         # Downsample along time (T) while keeping channel dim (D).
         # Operates on [B, D, T] for Conv1d.
@@ -59,7 +70,13 @@ class TemporalPyramidTransformer(nn.Module):
         # Light normalization + residual gating for stability.
         self.norm_in = nn.LayerNorm(d_model)
         self.norm_out = nn.LayerNorm(d_model)
-        self.res_gate = nn.Parameter(torch.tensor(0.0))
+        if self.res_gate_mode == "learnable":
+            self.res_gate = nn.Parameter(torch.tensor(0.0))
+        else:
+            # Ablation A: fixed multiplier (1.0 => x + fused), no learnable gate.
+            self.register_buffer(
+                "res_gate", torch.tensor(self.res_gate_value), persistent=False
+            )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -91,8 +108,13 @@ class TemporalPyramidTransformer(nn.Module):
             fused = feats[lvl] + up
 
         # Residual: keep original x accessible; gate controls how much FPT changes x.
-        fused = self.norm_out(fused) # When FPT is used, the fused feature is normalized before the residual connection.
-        x_fused = x + torch.tanh(self.res_gate) * fused # When res_gate is 0, the fused feature is not used.
+        fused = self.norm_out(fused)
+        if self.res_gate_mode == "learnable":
+            # init 0 => identity; learnable scale in (-1, 1) via tanh
+            scale = torch.tanh(self.res_gate)
+        else:
+            scale = self.res_gate  # fixed scalar, typically 1.0
+        x_fused = x + scale * fused
         return x_fused
 
 
@@ -169,6 +191,8 @@ class SSLNet(nn.Module):
                 num_layers_per_level=config.FPT_NUM_LAYERS,
                 nhead=config.FPT_NUM_HEADS,
                 dropout=config.FPT_DROPOUT,
+                res_gate_mode=getattr(config, "FPT_RES_GATE_MODE", "learnable"),
+                res_gate_value=getattr(config, "FPT_RES_GATE_VALUE", 1.0),
             )
 
         self.backend = Backend(class_num, encoder_size=encode_size)

@@ -154,12 +154,15 @@ def load_test_tracks(wav_dir, csv_dir, group="test"):
 
     return tracks
 
-def load(wav_dir, csv_dir, groups, avg=None, std=None):
+def load(wav_dir, csv_dir, groups, avg=None, std=None, pad_chunks=None):
     #Return a list of [(audio location, corresponding CSV file location), (,),...]
+    # pad_chunks: None = pad unless group is test; True/False force padded vs unpadded chunking.
     if std is None:
         std = np.array([None])
     if avg is None:
         avg = np.array([None])
+    if pad_chunks is None:
+        pad_chunks = "test" not in groups
 
     def files(wav_dir, csv_dir, group):
         flacs = sorted(glob(os.path.join(wav_dir, group, '*.flac')))
@@ -293,7 +296,7 @@ def load(wav_dir, csv_dir, groups, avg=None, std=None):
             data.append(load_all(*input_files))
 
     print("Start chunking data~~~")
-    if "test" in groups:
+    if not pad_chunks:
         Xte = []
         Yte = []
         Yte_p = []

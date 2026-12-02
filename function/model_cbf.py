@@ -4,18 +4,35 @@ from torch import nn
 from transformers import AutoModel
 
 from config_cbf import URL, NUM_LABELS
+from model import TemporalPyramidTransformer
 
 
 class SSLNetCBF_IPT(nn.Module):
-    """Single-task IPT model (7 classes) + optional onset auxiliary output."""
+    """Single-task IPT model (7 classes) + optional onset auxiliary output.
 
-    def __init__(self, url=URL, weight_sum=True, freeze_all=False):
+    `fpt` (dict or None) inserts the Guzheng TemporalPyramidTransformer between the MERT
+    weighted sum and the heads, with keys num_levels / num_layers_per_level / nhead /
+    dropout / res_gate_mode / res_gate_value.
+    """
+
+    def __init__(self, url=URL, weight_sum=True, freeze_all=False, fpt=None):
         super().__init__()
         self.url = url
         encode_size = 24 if "330M" in self.url else 12
         self.frontend = HuggingfaceFrontendCBF(
             url=self.url, use_last=(1 - int(weight_sum)), encoder_size=encode_size, freeze_all=freeze_all
         )
+        self.fpt = None
+        if fpt:
+            self.fpt = TemporalPyramidTransformer(
+                d_model=1024 if encode_size == 24 else 768,
+                num_levels=int(fpt.get("num_levels", 3)),
+                num_layers_per_level=int(fpt.get("num_layers_per_level", 1)),
+                nhead=int(fpt.get("nhead", 8)),
+                dropout=float(fpt.get("dropout", 0.1)),
+                res_gate_mode=fpt.get("res_gate_mode", "learnable"),
+                res_gate_value=float(fpt.get("res_gate_value", 1.0)),
+            )
         # one-hidden-layer MLP head (512 units) implemented by BackendCBF
         self.backend_tech = BackendCBF(NUM_LABELS, encoder_size=encode_size)
 
@@ -28,6 +45,8 @@ class SSLNetCBF_IPT(nn.Module):
             x = x.squeeze(dim=1)
 
         h = self.frontend(x)  # [B, T_mert, D]
+        if self.fpt is not None:
+            h = self.fpt(h)
         tech_logits_btC, _ = self.backend_tech(h)  # [B, T_mert, 7]
         onset_logits_bt1, _ = self.backend_onset(h)  # [B, T_mert, 1]
 

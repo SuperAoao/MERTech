@@ -268,6 +268,7 @@ def main() -> None:
         pred_pitch_chunks=pred_pitch_chunks,
         tremolo_onset_suppress=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS,
         tremolo_onset_suppress_pitch_th=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+        tremolo_onset_suppress_align_lookback=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK,
     )
 
     if collect_pn_ablation and pred_pn_head_chunks:
@@ -289,6 +290,7 @@ def main() -> None:
             pred_pitch_chunks=pred_pitch_chunks,
             tremolo_onset_suppress=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS,
             tremolo_onset_suppress_pitch_th=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_PITCH_THRESHOLD,
+            tremolo_onset_suppress_align_lookback=config_mod.EVAL_TREMOLO_ONSET_SUPPRESS_ALIGN_LOOKBACK,
         )
 
     report = format_ipt_test_report(

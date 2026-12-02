@@ -96,12 +96,39 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def load_guzheng_arrays():
+def load_guzheng_arrays(cfg: dict | None = None):
+    """
+    Load Guzheng train + eval arrays.
+
+    cfg keys (optional):
+      train_groups: list of label folder names (default ["train"])
+      eval_split: folder used for checkpoint selection (default "validation")
+    """
+    cfg = cfg or {}
     dataset_root = config_mod.dataset_dir()
     wav_dir = os.path.join(dataset_root, "data")
     csv_dir = os.path.join(dataset_root, "labels")
-    Xtr, Ytr, Ytr_p, Ytr_o, avg, std = load(wav_dir, csv_dir, ["train"])
-    Xva, Yva, Yva_p, Yva_o, _, _ = load(wav_dir, csv_dir, ["validation"], avg, std)
+
+    train_groups = cfg.get("train_groups", ["train"])
+    if isinstance(train_groups, str):
+        train_groups = [g.strip() for g in train_groups.split(",") if g.strip()]
+    eval_split = str(cfg.get("eval_split", "validation"))
+    if eval_split in ("val",):
+        eval_split = "validation"
+    if eval_split not in ("train", "validation", "test"):
+        raise ValueError(
+            "Guzheng eval_split must be train|validation|test, got %r" % eval_split
+        )
+
+    print(
+        "[dataset] Guzheng root=%s train_groups=%s eval_split=%s (ckpt selection)"
+        % (dataset_root, train_groups, eval_split)
+    )
+    Xtr, Ytr, Ytr_p, Ytr_o, avg, std = load(wav_dir, csv_dir, list(train_groups))
+    # Padded chunks so the training val DataLoader can batch like validation.
+    Xva, Yva, Yva_p, Yva_o, _, _ = load(
+        wav_dir, csv_dir, [eval_split], avg, std, pad_chunks=True
+    )
     return Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o
 
 
@@ -230,7 +257,7 @@ def main() -> None:
     if _is_eg_solo_dataset(config_mod.DATASET):
         Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o = load_eg_solo_arrays(cfg)
     else:
-        Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o = load_guzheng_arrays()
+        Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o = load_guzheng_arrays(cfg)
     print("finishing data loading...")
 
     processor = Wav2Vec2FeatureExtractor.from_pretrained(
@@ -274,12 +301,17 @@ def main() -> None:
         )
     print(
         "[FPT] enabled=%s%s | onset_bypass=%s | pn_head_bypass=%s | "
-        "early_stop=%s best_metric=%s"
+        "res_gate=%s | early_stop=%s best_metric=%s"
         % (
             config_mod.USE_FPT,
             fpt_extra,
             config_mod.USE_FPT_ONSET_BYPASS and config_mod.USE_FPT,
             config_mod.USE_PN_HEAD_BYPASS and config_mod.USE_FPT,
+            (
+                "learnable(tanh)"
+                if config_mod.FPT_RES_GATE_MODE == "learnable"
+                else "fixed(%.3f)" % config_mod.FPT_RES_GATE_VALUE
+            ),
             config_mod.ENABLE_EARLY_STOPPING,
             config_mod.BEST_CHECKPOINT_METRIC,
         )

@@ -1,0 +1,33 @@
+# IPT_finetune + 3-level Temporal Pyramid Transformer on CBFdataset.
+# Identical to configs/cbf/ipt_finetune.yaml except the pyramid inserted between the
+# MERT weighted sum and the IPT head: x + tanh(g) * LN(fused), g learnable (init 0).
+# CBF has no pitch labels, so no pitch branch / TSOS; no onset loss (same as the baseline).
+experiment_id: cbf_fpt_ipt_finetune
+seed: 42
+dataset: CBFdataset
+split_file: data/splits/cbf_player_folds_8_2_5fold_innerval.json
+
+model:
+  type: fpt_ipt_finetune
+  url: m-a-p/MERT-v1-95M
+  freeze_all: false
+  fpt:
+    num_levels: 3
+    num_layers_per_level: 1
+    nhead: 8
+    dropout: 0.1
+    res_gate_mode: learnable
+    res_gate_value: 1.0
+
+training:
+  lr: 1.0e-3
+  batch_size: 10
+  scheduler: legacy_per_epoch
+  max_epochs: 2000
+  validation_interval: 5
+  early_stopping: 300
+  use_onset_loss: false
+
+eval:
+  frame_threshold: 0.5
+  onset_tolerance: 0.05

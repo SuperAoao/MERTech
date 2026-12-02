@@ -952,3 +952,10 @@ assets/soundfonts/*.sf2
 assets/soundfonts/*.rar
 assets/soundfonts/*.zip
 assets/soundfonts/*.7z
+
+# Local / third-party, not part of the project
+OpenDelta/
+.vscode/
+output/
+*.bak
+docs/aaai/codex_pack.zip

@@ -1,0 +1,47 @@
+# L2 pyramid — PN head OFF (fair protocol). Clone of L4_N1_H4 nopn.
+# Existing fpt_hparam_L2_N1_H4.yaml is PN-on + combined; do not reuse it.
+# Train: python scripts/train.py --config configs/fpt_hparam_search/fpt_hparam_L2_N1_H4_nopn.yaml
+experiment_id: fpt_hparam_L2_N1_H4_nopn
+seed: 42
+dataset: Guzheng_Tech99
+model:
+  url: m-a-p/MERT-v1-95M
+  freeze_all: false
+  use_fpt: true
+  fpt_levels: 2
+  fpt_num_layers: 1
+  fpt_num_heads: 4
+  fpt_dropout: 0.1
+  use_fpt_onset_bypass: false
+  use_pn_head: false
+  use_pn_head_bypass: false
+training:
+  lr: 0.001
+  max_epochs: 10000
+  batch_size: 10
+  validation_interval: 5
+  save_interval: 100
+  early_stopping: 1000
+  enable_early_stopping: true
+  best_checkpoint_metric: ipt
+  use_fixed_optimizer_scheduler: true
+  scheduler_eta_min_ratio: 0.01
+loss:
+  pitch_weight: 0.5
+  onset_weight: 1.0
+eval:
+  onset_threshold: 0.5
+  frame_threshold: 0.5
+  onset_tolerance: 0.05
+  event_gap_seconds: 1.0
+  threshold_sweep_every_epoch: true
+  failure_inspection: true
+  failure_focus_classes:
+  - 5
+  - 6
+  tremolo_onset_suppress:
+    enabled: true
+    pitch_threshold: 0.5
+runtime:
+  cuda_device: '0'
+  use_visdom: false

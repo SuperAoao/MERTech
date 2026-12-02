@@ -36,6 +36,11 @@ FPT_NUM_LAYERS = 1
 # attention heads (must divide MERT hidden dim: 768/1024)
 FPT_NUM_HEADS = 8
 FPT_DROPOUT = 0.1
+# Residual gate after pyramid fusion: x + scale * fused.
+#   learnable: scale = tanh(res_gate), res_gate init 0 (identity at start)
+#   fixed:     scale = FPT_RES_GATE_VALUE (no Parameter; value 1.0 => x + fused)
+FPT_RES_GATE_MODE = "learnable"  # learnable | fixed
+FPT_RES_GATE_VALUE = 1.0
 # Route onset head from raw MERT features while IPT/pitch use FPT output (requires USE_FPT).
 USE_FPT_ONSET_BYPASS = False
 # Route PN head from raw MERT features while IPT/pitch/onset (if not bypassed) use FPT (requires USE_FPT).

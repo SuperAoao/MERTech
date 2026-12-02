@@ -1,10 +1,13 @@
 import numpy as np
+import torch
 from scipy.stats import hmean
 from collections import defaultdict
 
 from mir_eval.transcription import precision_recall_f1_overlap as evaluate_notes
+from mir_eval.util import midi_to_hz
 
 from config_cbf import FEATURE_RATE
+from lib import extract_notes, extract_notes_original
 
 
 def _f1_from_pr(p: float, r: float, eps: float = 1e-12) -> float:
@@ -166,4 +169,88 @@ def event_micro_macro_f1(pred_bin: np.ndarray, tar_bin: np.ndarray, onset_tolera
     r_micro = tp / (tp + fn + eps)
     micro = _f1_from_pr(p_micro, r_micro, eps=eps)
     return micro, macro
+
+
+def _events_to_mir_eval(pitches: np.ndarray, intervals: np.ndarray):
+    if intervals.size == 0:
+        return np.zeros((0, 2), dtype=np.float64), np.zeros((0,), dtype=np.float64)
+    iv = (intervals / FEATURE_RATE).reshape(-1, 2).astype(np.float64)
+    hz = np.array([midi_to_hz(int(p)) for p in pitches], dtype=np.float64)
+    return iv, hz
+
+
+def _ref_events(tar_onset: np.ndarray, tar_bin: np.ndarray):
+    """Reference events: shared GT onset row + per-class GT frames (MERTech protocol)."""
+    p, i = extract_notes(
+        torch.from_numpy(tar_onset.astype(np.float32)).transpose(-1, -2),
+        torch.from_numpy(tar_bin.astype(np.float32)).transpose(-1, -2),
+    )
+    return _events_to_mir_eval(p, i)
+
+
+def _est_events_no_onset(pred_bin: np.ndarray):
+    """Estimated events for an IPT-only model: each rising edge of an active frame run starts an event."""
+    x = torch.from_numpy(pred_bin.astype(np.float32)).transpose(-1, -2)
+    p, i = extract_notes_original(x, x)
+    return _events_to_mir_eval(p, i)
+
+
+def _match_f1(ref, est, onset_tolerance: float) -> float:
+    (ref_i, ref_p), (est_i, est_p) = ref, est
+    if ref_i.shape[0] == 0 and est_i.shape[0] == 0:
+        return 0.0
+    _, _, f, _ = evaluate_notes(
+        ref_i, ref_p, est_i, est_p,
+        offset_ratio=None, onset_tolerance=onset_tolerance, pitch_tolerance=0,
+    )
+    return float(f)
+
+
+def evaluate_cbf_ipt(
+    pred_prob: np.ndarray,
+    tar: np.ndarray,
+    tar_onset: np.ndarray,
+    frame_th: float = 0.5,
+    onset_tolerance: float = 0.05,
+):
+    """
+    IPT-only evaluation on a concatenated sequence, following MERTech's
+    "before post-processing" protocol (`compute_metrics_with_note_no_infer`).
+
+    pred_prob, tar: [C, T]; tar_onset: [1, T].
+    Event micro pools all classes (class index encoded as pitch); event macro averages
+    per-class F1 (a class with no reference and no estimate counts as 0).
+    """
+    assert pred_prob.shape == tar.shape and pred_prob.ndim == 2
+    pred_bin = (pred_prob > frame_th).astype(np.int8)
+    tar_bin = (tar > 0.5).astype(np.int8)
+    onset_row = (tar_onset[:1] > 0.5).astype(np.int8)
+    C = pred_bin.shape[0]
+
+    fr_mi, fr_ma = frame_micro_macro_f1(pred_bin, tar_bin)
+    fr_per = frame_prf_per_class(pred_bin, tar_bin)["f1"]
+
+    ev_mi = _match_f1(_ref_events(onset_row, tar_bin), _est_events_no_onset(pred_bin), onset_tolerance)
+    ev_per = [
+        _match_f1(
+            _ref_events(onset_row, tar_bin[c : c + 1]),
+            _est_events_no_onset(pred_bin[c : c + 1]),
+            onset_tolerance,
+        )
+        for c in range(C)
+    ]
+    ev_ma = float(np.mean(ev_per))
+
+    legacy_mi, legacy_ma = event_micro_macro_f1(pred_bin, tar_bin, onset_tolerance_s=onset_tolerance)
+
+    return {
+        "frame_micro_f1": float(fr_mi),
+        "frame_macro_f1": float(fr_ma),
+        "event_micro_f1": float(ev_mi),
+        "event_macro_f1": ev_ma,
+        "frame_per_class_f1": [float(v) for v in fr_per],
+        "event_per_class_f1": [float(v) for v in ev_per],
+        "legacy_run_event_micro_f1": float(legacy_mi),
+        "legacy_run_event_macro_f1": float(legacy_ma),
+    }
 

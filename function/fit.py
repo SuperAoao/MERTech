@@ -19,8 +19,11 @@ from config import (
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.nn.utils import clip_grad_norm_
 import math
+import random
 from glob import glob
 import os
+import numpy as np
+import torch
 from metrics_ipt import (
     IPT_NAMES,
     run_full_validation_metrics,
@@ -415,6 +418,52 @@ class Trainer:
                 extra["onset_peak_f1"] = float(val_bundle["onset"]["peak"]["f1"])
         append_metrics_jsonl(self.metrics_log_path, epoch, val_bundle, extra=extra)
 
+    LAST_CHECKPOINT_NAME = "last.pt"
+
+    def _save_last_checkpoint(
+        self, epoch, optimizer, scheduler, best_acc, last_best_epoch,
+        two_step_optimizer_refreshed,
+    ):
+        """
+        Full training state for exact pause/resume, written atomically after each
+        validation. Optimizer/scheduler are only kept for the fixed (persistent)
+        schedule: the legacy schedule re-creates them every epoch anyway.
+        """
+        fixed = config_runtime.USE_FIXED_OPTIMIZER_SCHEDULER
+        state = {
+            "format": 1,
+            "epoch": int(epoch),
+            "experiment_id": config_runtime.EXPERIMENT_ID,
+            "model": self.model.state_dict(),
+            "use_fixed_optimizer_scheduler": fixed,
+            "optimizer": optimizer.state_dict() if fixed else None,
+            "scheduler": scheduler.state_dict() if fixed else None,
+            "two_step_optimizer_refreshed": bool(two_step_optimizer_refreshed),
+            "best_acc": float(best_acc),
+            "last_best_epoch": int(last_best_epoch),
+            "best_frame_th_per_class": list(self.best_frame_th_per_class),
+            "best_onset_th_per_class": list(self.best_onset_th_per_class),
+            "rng": {
+                "python": random.getstate(),
+                "numpy": np.random.get_state(),
+                "torch": torch.get_rng_state(),
+                "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+            },
+            "saved_at": time.time(),
+        }
+        path = os.path.join(self.save_fn, self.LAST_CHECKPOINT_NAME)
+        tmp = path + ".tmp"
+        torch.save(state, tmp)
+        os.replace(tmp, path)  # atomic: a kill mid-save never corrupts last.pt
+
+    @staticmethod
+    def _restore_rng(rng):
+        random.setstate(rng["python"])
+        np.random.set_state(rng["numpy"])
+        torch.set_rng_state(rng["torch"])
+        if rng.get("cuda") is not None and torch.cuda.is_available():
+            torch.cuda.set_rng_state_all(rng["cuda"])
+
     def fit(
         self,
         tr_loader,
@@ -423,9 +472,29 @@ class Trainer:
         start_epoch: int = 1,
         resume_best_acc: float = 0.0,
         resume_last_best_epoch: int = 1,
+        resume_state=None,
     ):
+        """
+        resume_state: dict loaded from last.pt (exact resume). Model weights must
+        already be loaded by the caller; this restores epoch, early-stop state,
+        optimizer/scheduler (fixed schedule), thresholds and RNG streams.
+        """
         st = time.time()
         lr = self.lr
+        if resume_state is not None:
+            start_epoch = int(resume_state["epoch"]) + 1
+            resume_best_acc = float(resume_state["best_acc"])
+            resume_last_best_epoch = int(resume_state["last_best_epoch"])
+            self.best_frame_th_per_class = list(resume_state["best_frame_th_per_class"])
+            self.best_onset_th_per_class = list(resume_state["best_onset_th_per_class"])
+            if bool(resume_state["use_fixed_optimizer_scheduler"]) != bool(
+                config_runtime.USE_FIXED_OPTIMIZER_SCHEDULER
+            ):
+                raise ValueError(
+                    "last.pt was saved with use_fixed_optimizer_scheduler=%s but config has %s"
+                    % (resume_state["use_fixed_optimizer_scheduler"],
+                       config_runtime.USE_FIXED_OPTIMIZER_SCHEDULER)
+                )
 
         save_name = config_runtime.saveName
         viz = _make_visdom()
@@ -473,11 +542,27 @@ class Trainer:
         optimizer = None
         scheduler = None
         two_step_optimizer_refreshed = False
+        if resume_state is not None:
+            two_step_optimizer_refreshed = bool(resume_state["two_step_optimizer_refreshed"])
         if use_fixed_optim:
-            # On resume, schedule over remaining epochs so cosine continues from now.
-            remaining_epochs = max(1, self.epoch - start_epoch + 1)
-            total_steps = remaining_epochs * len(tr_loader)
-            optimizer, scheduler = make_optimizer_scheduler(total_steps)
+            if resume_state is not None:
+                # Exact resume: rebuild, then restore momentum buffers and the
+                # scheduler position (its T_max / last_epoch come from the state).
+                optimizer, scheduler = make_optimizer_scheduler(1)
+                optimizer.load_state_dict(resume_state["optimizer"])
+                scheduler.load_state_dict(resume_state["scheduler"])
+            else:
+                # Fresh run, or legacy best-checkpoint resume: schedule over
+                # remaining epochs so cosine continues from now.
+                remaining_epochs = max(1, self.epoch - start_epoch + 1)
+                total_steps = remaining_epochs * len(tr_loader)
+                optimizer, scheduler = make_optimizer_scheduler(total_steps)
+        if resume_state is not None:
+            self._restore_rng(resume_state["rng"])
+            print(
+                "[resume] exact resume from %s at epoch %d"
+                % (self.LAST_CHECKPOINT_NAME, start_epoch - 1)
+            )
 
         for e in range(start_epoch, self.epoch + 1):
             if TWO_STEP and (e > LIN_EPOCH) and config_runtime.FREEZE_ALL:
@@ -639,15 +724,21 @@ class Trainer:
                 score, ckpt_details = _checkpoint_score_breakdown(eva_result, val_bundle)
                 print(_format_checkpoint_log_line(ckpt_details))
 
-                if score > best_acc:
+                improved = score > best_acc
+                if improved:
                     best_acc = score
                     last_best_epoch = e
                     rm_lst = glob(self.save_fn + 'best_*')
                     for p in rm_lst:
                         os.remove(p)
                     torch.save(self.model.state_dict(), self.save_fn + 'best' + '_e_%d' % (e - 1))
-                elif (
-                    config_runtime.ENABLE_EARLY_STOPPING
+                self._save_last_checkpoint(
+                    e, optimizer, scheduler, best_acc, last_best_epoch,
+                    two_step_optimizer_refreshed,
+                )
+                if (
+                    not improved
+                    and config_runtime.ENABLE_EARLY_STOPPING
                     and (e - last_best_epoch >= config_runtime.EARLY_STOPPING)
                 ):
                     print('Early stopping at epoch {}...'.format(e))

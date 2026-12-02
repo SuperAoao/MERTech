@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import random
 import signal
@@ -298,6 +299,30 @@ def main() -> None:
         raise SystemExit(test_rc)
 
 
+def _truncate_metrics_after(metrics_path: Path, epoch: int) -> int:
+    """Drop ipt_metrics.jsonl rows with epoch > `epoch`; return how many were dropped."""
+    if not metrics_path.exists():
+        return 0
+    keep, dropped = [], 0
+    for line in metrics_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row_epoch = int(json.loads(line).get("epoch", 0))
+        except (json.JSONDecodeError, ValueError, TypeError):
+            dropped += 1  # partial line from a kill mid-write
+            continue
+        if row_epoch > epoch:
+            dropped += 1
+        else:
+            keep.append(line)
+    if dropped:
+        tmp = metrics_path.with_suffix(".jsonl.tmp")
+        tmp.write_text("".join(l + "\n" for l in keep), encoding="utf-8")
+        os.replace(tmp, metrics_path)
+    return dropped
+
+
 def _train(args, cfg, training, run_dir: Path) -> int:
     """Train (and optionally test). Returns the post-train test exit code (0 if skipped)."""
 
@@ -306,8 +331,32 @@ def _train(args, cfg, training, run_dir: Path) -> int:
     resume_best_acc = 0.0
     resume_last_best_epoch = 1
     resume_ckpt: Path | None = None
+    resume_state: dict | None = None
+    last_pt = run_dir / Trainer.LAST_CHECKPOINT_NAME
 
-    if args.resume:
+    if args.resume and not args.checkpoint and last_pt.exists():
+        # Exact resume: weights, optimizer/scheduler, early-stop state, RNG.
+        resume_state = torch.load(last_pt, map_location="cpu")
+        start_epoch = int(resume_state["epoch"]) + 1
+        dropped = _truncate_metrics_after(metrics_path, int(resume_state["epoch"]))
+        print(
+            "[resume] %s: epoch %d, best_acc=%.4f (epoch %d); dropped %d metrics rows "
+            "logged after it (they will be recomputed)"
+            % (last_pt, resume_state["epoch"], resume_state["best_acc"],
+               resume_state["last_best_epoch"], dropped)
+        )
+        if start_epoch > int(training["max_epochs"]):
+            raise ValueError(
+                "last.pt is at epoch %d but max_epochs=%d; increase max_epochs to resume."
+                % (start_epoch - 1, int(training["max_epochs"]))
+            )
+    elif args.resume:
+        print(
+            "[resume] WARNING: no %s (or --checkpoint given): approximate resume. "
+            "Weights come from the checkpoint file (normally the BEST epoch, not the "
+            "last one); optimizer, scheduler and RNG state start fresh."
+            % Trainer.LAST_CHECKPOINT_NAME
+        )
         resume_ckpt = (
             Path(args.checkpoint).resolve()
             if args.checkpoint
@@ -439,7 +488,9 @@ def _train(args, cfg, training, run_dir: Path) -> int:
         weight_sum=1,
         freeze_all=config_mod.FREEZE_ALL,
     ).to(config_mod.device)
-    if args.resume and resume_ckpt is not None:
+    if resume_state is not None:
+        model.load_state_dict(resume_state["model"], strict=True)
+    elif args.resume and resume_ckpt is not None:
         load_sslnet_state_dict(model, resume_ckpt)
     print(model)
 
@@ -459,7 +510,9 @@ def _train(args, cfg, training, run_dir: Path) -> int:
         start_epoch=start_epoch,
         resume_best_acc=resume_best_acc,
         resume_last_best_epoch=resume_last_best_epoch,
+        resume_state=resume_state,
     )
+    resume_state = None  # free the CPU copy of the weights before testing
 
     best_ckpt = find_best_checkpoint(run_dir)
     finalize_run_meta(

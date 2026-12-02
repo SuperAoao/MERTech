@@ -39,7 +39,7 @@ for seed in $SEEDS; do
   fi
   args=(--protocol "$PROTOCOL" --model "$MODEL" --seed "$seed")
   if [[ -d "$run_dir" ]]; then
-    if compgen -G "$run_dir/best_e_*" > /dev/null; then
+    if [[ -f "$run_dir/last.pt" ]] || compgen -G "$run_dir/best_e_*" > /dev/null; then
       echo "[seed $seed] resuming $run_dir (status=$status)"
       args+=(--resume)
     else

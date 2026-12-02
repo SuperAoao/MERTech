@@ -1,0 +1,11 @@
+# Manual status / notes per run, merged into experiments/runs_index.csv by
+# scripts/runs_index.py. Keys are run dirs relative to runs/.
+#
+# status: finished | killed | failed | invalid | superseded | ...
+# note:   free text (why invalid, what it was for, which result table uses it)
+#
+# Example:
+# guzheng/2026-07-22_fpt_tremolo_test_select:
+#   status: invalid
+#   note: checkpoint selected on test split (eval_split=test)
+{}

@@ -1,0 +1,46 @@
+run_id,dataset,protocol_id,model_id,seed,status,note,config_mode,git_commit,git_dirty,arch,lr_schedule,onset_weight,pitch_weight,tsos,train_groups,eval_split,ckpt_metric,best_epoch,last_epoch,ckpt_score,frame_micro_f1,frame_macro_f1,event_micro_f1,event_macro_f1,started_at
+cbf/2026-10-02_cbf_ipt_finetune,CBFdataset,,,42,empty,,legacy,190859c0,?,?,?,?,?,?,?,?,?,,,,,,,,
+cbf/2026-10-05_cbf_fpt_ipt_finetune,CBFdataset,,,42,empty,,legacy,190859c0,?,?,?,?,?,?,?,?,?,,,,,,,,
+eg_solo/2026-07-20_eg_solo_baseline,EG_Solo,,,42,stale,,legacy,cd9ccb32,?,baseline,?,1.0,0.5,?,?,?,ipt,1,76,0.3597,36.0,5.8,0.0,0.0,2026-07-20T20:53:01
+eg_solo/2026-07-20_eg_solo_baseline_02,EG_Solo,,,42,stale,,legacy,cd9ccb32,?,baseline,?,1.0,0.5,?,?,test,ipt,5046,5251,0.4867,48.7,17.5,17.5,4.0,2026-07-20T21:08:14
+eg_solo/2026-07-21_eg_solo_fpt,EG_Solo,,,42,finished,,legacy,c42442c6,?,FPT L3N1H8,?,1.0,0.5,?,?,test,ipt,1381,1681,0.4554,45.5,16.3,15.3,2.8,2026-07-21T20:11:15
+eg_solo/2026-07-24_eg_solo_baseline_onset05,EG_Solo,,,42,finished,,legacy,190859c0,?,baseline,?,0.5,0.5,?,?,test,ipt,1046,1346,0.4616,46.2,17.8,18.7,4.7,2026-07-24T15:35:08
+guzheng/2026-05-21_baseline,Guzheng_Tech99,,,42,archived,,legacy,,?,baseline,?,1.0,0.5,?,?,?,ipt,,,,,,,,
+guzheng/2026-06-22_fpt_pn_frame,Guzheng_Tech99,,,42,finished,,legacy,054ce34b,?,FPT L3N1H8,?,1.0,0.5,?,?,?,pn_frame,741,1741,0.7627,90.1,83.0,90.0,68.0,2026-06-22T20:28:32
+guzheng/2026-06-25_fpt_pn_head,Guzheng_Tech99,,,42,finished,,legacy,63704614,?,FPT L3N1H8 +PN,?,1.0,0.5,?,?,?,combined,1606,2606,0.7255,90.2,82.1,90.9,69.6,2026-06-25T22:29:32
+guzheng/2026-06-28_fpt_onset_bypass,Guzheng_Tech99,,,42,finished,,legacy,7968e18e,?,FPT L3N1H8 +onset_bypass,?,1.0,0.5,?,?,?,combined_onset,1356,2356,0.7278,90.1,80.4,90.8,71.3,2026-06-28T15:42:26
+guzheng/2026-07-04_fpt_pn_head_raw_bypass_tremolo,Guzheng_Tech99,,,42,finished,,legacy,55a9a6f4,?,FPT L3N1H8 +PN,?,1.0,0.5,True,?,?,ipt,1796,1816,0.9056,90.6,80.7,90.7,67.7,2026-07-07T16:54:51
+guzheng/2026-07-05_baseline,Guzheng_Tech99,,,42,finished,,legacy,55a9a6f4,?,baseline,?,1.0,0.5,?,?,?,ipt,1666,2666,0.7317,90.5,82.1,90.9,71.4,2026-07-05T22:06:06
+guzheng/2026-07-07_fpt_pn_head_raw_bypass_tremolo,Guzheng_Tech99,,,42,stale,,legacy,55a9a6f4,?,FPT L3N1H8 +PN,?,1.0,0.5,True,?,?,combined_onset,6,6,0.3268,69.3,14.5,69.4,13.2,2026-07-07T16:25:52
+guzheng/2026-07-08_fpt_pn_head_raw_bypass_tremolo_02,Guzheng_Tech99,,,42,running,,legacy,55a9a6f4,?,FPT L3N1H8 +PN,?,1.0,0.5,True,?,?,combined,,,,,,,,2026-07-08T18:04:40
+guzheng/2026-07-08_fpt_pn_head_raw_bypass_tremolo_04,Guzheng_Tech99,,,42,finished,,legacy,55a9a6f4,?,FPT L3N1H8 +PN,?,1.0,0.5,True,?,?,combined,1276,2276,0.7036,90.2,82.0,89.8,66.6,2026-07-08T18:08:26
+guzheng/2026-07-13_fpt_hparam_L2_N1_H4,Guzheng_Tech99,,,42,finished,,legacy,cd9ccb32,?,FPT L2N1H4 +PN,fixed,1.0,0.5,True,?,?,combined,706,1706,0.7362,90.7,84.0,91.0,68.6,2026-07-13T00:16:33
+guzheng/2026-07-14_fpt_hparam_L2_N1_H8,Guzheng_Tech99,,,42,finished,,legacy,cd9ccb32,?,FPT L2N1H8 +PN,fixed,1.0,0.5,True,?,?,combined,286,1286,0.7085,90.9,81.9,90.8,67.9,2026-07-14T04:34:43
+guzheng/2026-07-15_fpt_hparam_L2_N2_H4,Guzheng_Tech99,,,42,finished,,legacy,cd9ccb32,?,FPT L2N2H4 +PN,fixed,1.0,0.5,True,?,?,combined,1146,2146,0.7244,91.0,81.9,91.2,72.8,2026-07-15T01:47:04
+guzheng/2026-07-16_fpt_hparam_L2_N2_H8,Guzheng_Tech99,,,42,finished,,legacy,cd9ccb32,?,FPT L2N2H8 +PN,fixed,1.0,0.5,True,?,?,combined,1701,2701,0.7221,90.6,81.4,90.8,73.9,2026-07-16T16:46:09
+guzheng/2026-07-18_fpt_hparam_L3_N1_H4,Guzheng_Tech99,,,42,finished,,legacy,cd9ccb32,?,FPT L3N1H4 +PN,fixed,1.0,0.5,True,?,?,combined,1306,2306,0.7213,90.2,82.2,90.2,69.2,2026-07-18T15:32:43
+guzheng/2026-07-22_fpt_tremolo_test_select,Guzheng_Tech99,,,42,finished,,legacy,c42442c6,?,FPT L3N1H8,?,1.0,0.5,True,"train,validation",test,combined,1051,2051,0.7230,91.6,84.8,91.5,73.8,2026-07-22T17:11:06
+guzheng/2026-07-25_fpt_tremolo_test_select_gate1,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L3N1H8 gate=fixed,?,1.0,0.5,False,"train,validation",test,combined,4311,5311,0.7558,91.4,85.6,91.3,74.2,2026-07-25T00:16:55
+guzheng/2026-10-19_fpt_flat_L1_N3_H8,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L1N3H8,?,1.0,0.5,False,?,?,ipt,2071,3071,0.9167,91.7,80.9,91.6,71.9,2026-10-19T12:08:44
+guzheng/2026-10-21_fpt_hparam_L4_N1_H4,Guzheng_Tech99,,,42,aborted_pn_on_restarted_pn_off,,legacy,190859c0,?,FPT L4N1H4 +PN,fixed,1.0,0.5,True,?,?,combined,11,11,0.2148,85.4,63.8,74.1,24.9,2026-10-21T19:06:08
+guzheng/2026-10-21_fpt_hparam_L4_N1_H4_02,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L4N1H4,fixed,1.0,0.5,True,?,?,ipt,961,1961,0.9175,91.8,80.9,89.9,66.2,2026-10-21T19:23:10
+guzheng/2026-10-23_fpt_hparam_L4_N1_H8,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L4N1H8,fixed,1.0,0.5,True,?,?,ipt,276,1276,0.9151,91.5,80.8,89.9,65.7,2026-10-23T01:38:41
+guzheng/2026-10-23_fpt_hparam_L4_N2_H4,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L4N2H4,fixed,1.0,0.5,True,?,?,ipt,441,1441,0.9136,91.4,82.2,89.0,64.7,2026-10-23T21:23:23
+guzheng/2026-10-24_fpt_hparam_L4_N2_H8,Guzheng_Tech99,,,42,stale,,legacy,190859c0,?,FPT L4N2H8,fixed,1.0,0.5,True,?,?,ipt,291,1146,0.9160,91.6,81.1,89.7,65.1,2026-10-24T20:55:52
+guzheng/2026-10-25_baseline_seed2026,Guzheng_Tech99,,,2026,stale,,legacy,190859c0,?,baseline,?,1.0,0.5,?,?,?,ipt,981,1356,0.9071,90.7,81.4,89.3,65.0,2026-10-25T16:49:13
+guzheng/2026-10-25_baseline_seed2027,Guzheng_Tech99,,,2027,finished,,legacy,190859c0,?,baseline,?,1.0,0.5,?,?,?,ipt,1301,2101,0.9042,90.4,79.8,90.2,69.7,2026-10-28T13:31:22
+guzheng/2026-10-25_fpt_tremolo_test_select_seed2026,Guzheng_Tech99,,,2026,finished,,legacy,190859c0,?,FPT L3N1H8,?,1.0,0.5,True,"train,validation",test,combined,801,1801,0.7510,91.4,85.4,91.2,76.9,2026-10-26T15:31:35
+guzheng/2026-10-25_fpt_tremolo_test_select_seed2027,Guzheng_Tech99,,,2027,finished,,legacy,190859c0,?,FPT L3N1H8,?,1.0,0.5,True,"train,validation",test,combined,1041,2041,0.7467,91.5,85.1,91.4,77.1,2026-10-27T13:06:02
+guzheng/2026-10-29_flat_L1_N3_H8_seed2026,Guzheng_Tech99,,,2026,finished,,legacy,190859c0,?,FPT L1N3H8,?,1.0,0.5,False,?,?,ipt,2981,3981,0.9196,92.0,81.5,91.1,68.5,2026-10-31T06:38:18
+guzheng/2026-10-29_flat_L1_N3_H8_seed2027,Guzheng_Tech99,,,2027,finished,,legacy,190859c0,?,FPT L1N3H8,?,1.0,0.5,False,?,?,ipt,1921,2921,0.9127,91.3,80.0,91.1,69.6,2026-11-02T02:06:41
+guzheng/2026-10-29_gate1_seed2026,Guzheng_Tech99,,,2026,finished,,legacy,190859c0,?,FPT L3N1H8 gate=fixed,?,1.0,0.5,False,"train,validation",test,combined,801,1801,0.7285,91.6,85.5,91.7,73.6,2026-10-29T18:03:41
+guzheng/2026-10-29_gate1_seed2027,Guzheng_Tech99,,,2027,finished,,legacy,190859c0,?,FPT L3N1H8 gate=fixed,?,1.0,0.5,False,"train,validation",test,combined,261,1261,0.7075,90.9,83.6,86.1,66.2,2026-10-30T15:33:03
+guzheng/2026-11-01_fpt_hparam_L1_N1_H4,Guzheng_Tech99,,,42,stale,,legacy,190859c0,?,FPT L1N1H4,fixed,1.0,0.5,True,?,?,ipt,41,41,0.8963,89.6,80.7,79.6,48.2,2026-11-03T10:01:46
+guzheng/2026-11-09_fpt_level_L1_N1_H8_nopn,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L1N1H8,fixed,1.0,0.5,True,?,?,ipt,1011,2011,0.9244,92.4,82.3,91.8,70.7,2026-11-09T16:00:29
+guzheng/2026-11-09_fpt_level_L2_N1_H8_nopn,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L2N1H8,fixed,1.0,0.5,True,?,?,ipt,1011,2011,0.9194,91.9,82.1,91.6,71.7,2026-11-10T20:31:46
+guzheng/2026-11-09_fpt_level_L3_N1_H8_nopn,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L3N1H8,fixed,1.0,0.5,True,?,?,ipt,1126,2126,0.9203,92.0,82.6,92.0,68.9,2026-11-12T02:31:21
+guzheng/2026-11-09_fpt_level_L5_N1_H8_nopn,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L5N1H8,fixed,1.0,0.5,True,?,?,ipt,821,1821,0.9157,91.6,81.0,89.5,64.3,2026-11-13T10:32:50
+guzheng/2026-11-09_fpt_level_L6_N1_H8_nopn,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L6N1H8,fixed,1.0,0.5,True,?,?,ipt,1641,2641,0.9170,91.7,79.8,89.6,61.0,2026-11-14T15:04:45
+guzheng/2026-11-29_fpt_level_L1_N1_H4_nopn,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L1N1H4,fixed,1.0,0.5,True,?,?,ipt,1171,2171,0.9204,92.0,82.0,91.7,71.4,2026-11-29T12:38:39
+guzheng/2026-11-29_fpt_level_L1_N2_H4_nopn,Guzheng_Tech99,,,42,finished,,legacy,190859c0,?,FPT L1N2H4,fixed,1.0,0.5,True,?,?,ipt,701,1701,0.9181,91.8,82.9,91.2,68.9,2026-11-30T19:27:37
+guzheng/2026-11-29_fpt_level_L1_N2_H8_nopn,Guzheng_Tech99,,,42,running,,legacy,190859c0,?,FPT L1N2H8,fixed,1.0,0.5,True,?,?,ipt,716,1451,0.9189,91.9,82.0,92.1,74.6,2026-12-01T20:22:08

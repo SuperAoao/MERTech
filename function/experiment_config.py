@@ -127,6 +127,189 @@ def load_experiment_config(path: str | Path) -> Dict[str, Any]:
     return _deep_merge(default_experiment_dict(), user_cfg)
 
 
+# ---------------------------------------------------------------------------
+# Protocol + model composition (strict: no silent fallback to config.py)
+# ---------------------------------------------------------------------------
+# A *protocol* fixes everything about how a model is trained and evaluated
+# (data split, optimizer/schedule, loss weights, decoding, checkpoint metric).
+# A *model* fixes only the architecture. A run = protocol + model + seed.
+
+PROTOCOLS_DIR = REPO_ROOT / "configs" / "protocols"
+MODELS_DIR = REPO_ROOT / "configs" / "models"
+
+# Top-level protocol keys that must be present besides training/loss/eval.
+_PROTOCOL_REQUIRED_TOP = ("protocol_id", "dataset", "train_groups", "eval_split")
+_PROTOCOL_OPTIONAL_TOP = ("description", "datasets_root", "split_file", "runtime")
+_PROTOCOL_SECTIONS = ("training", "loss", "eval")
+
+
+def _flatten_keys(d: Dict[str, Any], prefix: str = "") -> List[str]:
+    keys: List[str] = []
+    for k, v in d.items():
+        path = f"{prefix}{k}"
+        if isinstance(v, dict) and v:
+            keys.extend(_flatten_keys(v, path + "."))
+        else:
+            keys.append(path)
+    return keys
+
+
+def _required_section_keys(sections: tuple) -> List[str]:
+    defaults = default_experiment_dict()
+    keys: List[str] = []
+    for s in sections:
+        keys.extend(_flatten_keys(defaults[s], s + "."))
+    return keys
+
+
+def defaulted_keys(user_cfg: Dict[str, Any]) -> List[str]:
+    """Keys a legacy --config YAML did not set, i.e. silently taken from config.py."""
+    required = _required_section_keys(("model",) + _PROTOCOL_SECTIONS)
+    given = set(_flatten_keys(user_cfg))
+    return [k for k in required if k not in given]
+
+
+def _read_yaml(path: Path) -> Dict[str, Any]:
+    with path.open(encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: expected a mapping at top level")
+    return data
+
+
+def resolve_named_yaml(name_or_path: str, base_dir: Path) -> Path:
+    """Accept 'paper_repro' or a path; return the YAML file path."""
+    p = Path(name_or_path)
+    if p.suffix in (".yaml", ".yml"):
+        return p.resolve()
+    return (base_dir / f"{name_or_path}.yaml").resolve()
+
+
+def validate_protocol(proto: Dict[str, Any], path: Path) -> None:
+    errors: List[str] = []
+    for k in _PROTOCOL_REQUIRED_TOP:
+        if k not in proto:
+            errors.append(f"missing top-level key: {k}")
+    if "model" in proto:
+        errors.append("protocol must not contain a 'model' section (put it in configs/models/)")
+    allowed_top = set(_PROTOCOL_REQUIRED_TOP) | set(_PROTOCOL_OPTIONAL_TOP) | set(_PROTOCOL_SECTIONS)
+    for k in proto:
+        if k not in allowed_top and k != "model":
+            errors.append(f"unknown top-level key: {k}")
+    required = _required_section_keys(_PROTOCOL_SECTIONS)
+    given = set(_flatten_keys({s: proto.get(s, {}) for s in _PROTOCOL_SECTIONS}))
+    for k in required:
+        if k not in given:
+            errors.append(f"missing key: {k}")
+    for k in sorted(given - set(required)):
+        errors.append(f"unknown key: {k}")
+    if proto.get("protocol_id") and proto["protocol_id"] != path.stem:
+        errors.append(f"protocol_id {proto['protocol_id']!r} must equal file name {path.stem!r}")
+    if errors:
+        raise ValueError(f"Invalid protocol {path}:\n  - " + "\n  - ".join(errors))
+
+
+def validate_model(model_yaml: Dict[str, Any], path: Path) -> None:
+    errors: List[str] = []
+    if "model_id" not in model_yaml:
+        errors.append("missing top-level key: model_id")
+    elif model_yaml["model_id"] != path.stem:
+        errors.append(f"model_id {model_yaml['model_id']!r} must equal file name {path.stem!r}")
+    for k in model_yaml:
+        if k not in ("model_id", "description", "model"):
+            errors.append(f"unknown top-level key: {k} (training/eval settings belong in a protocol)")
+    required = _required_section_keys(("model",))
+    given = set(_flatten_keys({"model": model_yaml.get("model", {})}))
+    for k in required:
+        if k not in given:
+            errors.append(f"missing key: {k}")
+    for k in sorted(given - set(required)):
+        errors.append(f"unknown key: {k}")
+    if errors:
+        raise ValueError(f"Invalid model config {path}:\n  - " + "\n  - ".join(errors))
+
+
+def compose_experiment(protocol: str, model: str, seed: int) -> Dict[str, Any]:
+    """Build a complete experiment dict from a protocol, a model and a seed."""
+    proto_path = resolve_named_yaml(protocol, PROTOCOLS_DIR)
+    model_path = resolve_named_yaml(model, MODELS_DIR)
+    proto = _read_yaml(proto_path)
+    model_yaml = _read_yaml(model_path)
+    validate_protocol(proto, proto_path)
+    validate_model(model_yaml, model_path)
+
+    defaults = default_experiment_dict()
+    cfg: Dict[str, Any] = {
+        "experiment_id": f"{proto['protocol_id']}__{model_yaml['model_id']}__s{seed}",
+        "protocol_id": proto["protocol_id"],
+        "model_id": model_yaml["model_id"],
+        "seed": int(seed),
+        "dataset": proto["dataset"],
+        "datasets_root": proto.get("datasets_root", defaults["datasets_root"]),
+        "train_groups": list(proto["train_groups"]),
+        "eval_split": proto["eval_split"],
+        "model": deepcopy(model_yaml["model"]),
+        "training": deepcopy(proto["training"]),
+        "loss": deepcopy(proto["loss"]),
+        "eval": deepcopy(proto["eval"]),
+        "runtime": _deep_merge(defaults["runtime"], proto.get("runtime", {})),
+        "_sources": {"protocol": str(proto_path), "model": str(model_path)},
+    }
+    if "split_file" in proto:
+        cfg["split_file"] = proto["split_file"]
+    return cfg
+
+
+def protocol_run_dir(runs_root: str | Path, cfg: Dict[str, Any]) -> Path:
+    """runs/<dataset>/<protocol_id>/<model_id>_s<seed>"""
+    return Path(runs_root) / cfg["protocol_id"] / f"{cfg['model_id']}_s{cfg['seed']}"
+
+
+# ---------------------------------------------------------------------------
+# Git provenance
+# ---------------------------------------------------------------------------
+
+def _git(*args: str) -> Optional[str]:
+    try:
+        return subprocess.check_output(
+            ["git", *args], cwd=REPO_ROOT, stderr=subprocess.DEVNULL, text=True
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+
+
+def git_state() -> Dict[str, Any]:
+    """Commit, branch and whether tracked/untracked (non-ignored) files differ from HEAD."""
+    status = _git("status", "--porcelain") or ""
+    lines = [l for l in status.splitlines() if l.strip()]
+    branch = (_git("rev-parse", "--abbrev-ref", "HEAD") or "").strip() or None
+    return {
+        "git_commit": _git_commit(),
+        "git_branch": branch,
+        "git_dirty": bool(lines),
+        "git_dirty_files": [l[3:] for l in lines],
+    }
+
+
+def write_git_patch(run_dir: str | Path) -> Optional[Path]:
+    """Save uncommitted changes (tracked diff + untracked file contents) next to the run."""
+    run_dir = Path(run_dir)
+    diff = _git("diff", "HEAD", "--binary") or ""
+    untracked = (_git("ls-files", "--others", "--exclude-standard") or "").split()
+    for rel in untracked:
+        # `git diff --no-index` exits 1 when the files differ, so don't use check_output.
+        res = subprocess.run(
+            ["git", "diff", "--no-index", "--binary", "/dev/null", rel],
+            cwd=REPO_ROOT, capture_output=True, text=True,
+        )
+        diff += res.stdout
+    if not diff:
+        return None
+    patch = run_dir / "uncommitted.patch"
+    patch.write_text(diff, encoding="utf-8")
+    return patch
+
+
 def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = None) -> None:
     """Patch function.config module globals from a nested experiment dict."""
     model = cfg.get("model", {})
@@ -360,26 +543,61 @@ def build_run_dir(cfg: Dict[str, Any], runs_root: str | Path = DEFAULT_RUNS_ROOT
 def snapshot_run(
     cfg: Dict[str, Any],
     run_dir: str | Path,
-    source_config_path: str | Path,
+    source_config_path: Optional[str | Path],
     argv: Optional[List[str]] = None,
+    extra_meta: Optional[Dict[str, Any]] = None,
 ) -> Path:
-    """Write config snapshot and run_meta.json into the run directory."""
+    """
+    Write config snapshot, fully resolved config, git provenance and run_meta.json.
+
+    - config.yaml: the source YAML (legacy --config) or the composed experiment
+      (protocol mode). test.py reloads this file.
+    - resolved_config.yaml: every effective setting after merging defaults.
+    - uncommitted.patch: only when the working tree is dirty.
+    """
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
 
     snapshot_path = run_dir / "config.yaml"
-    shutil.copy2(source_config_path, snapshot_path)
+    clean_cfg = {k: v for k, v in cfg.items() if not k.startswith("_")}
+    if source_config_path is not None:
+        shutil.copy2(source_config_path, snapshot_path)
+    else:
+        with snapshot_path.open("w", encoding="utf-8") as f:
+            yaml.safe_dump(clean_cfg, f, sort_keys=False, allow_unicode=True)
+    with (run_dir / "resolved_config.yaml").open("w", encoding="utf-8") as f:
+        yaml.safe_dump(clean_cfg, f, sort_keys=False, allow_unicode=True)
+
+    git = git_state()
+    patch = write_git_patch(run_dir) if git["git_dirty"] else None
 
     meta = {
         "experiment_id": cfg.get("experiment_id"),
+        "protocol_id": cfg.get("protocol_id"),
+        "model_id": cfg.get("model_id"),
+        "seed": cfg.get("seed"),
+        "dataset": cfg.get("dataset"),
         "started_at": datetime.now().isoformat(),
-        "source_config": str(Path(source_config_path).resolve()),
+        "source_config": (
+            str(Path(source_config_path).resolve()) if source_config_path is not None else None
+        ),
+        "sources": cfg.get("_sources"),
         "run_dir": str(run_dir.resolve()),
         "command": " ".join(argv) if argv else None,
-        "git_commit": _git_commit(),
+        "hostname": os.uname().nodename,
+        "pid": os.getpid(),
+        **git,
+        "uncommitted_patch": patch.name if patch else None,
         "status": "running",
     }
+    if extra_meta:
+        meta.update(extra_meta)
     meta_path = run_dir / "run_meta.json"
+    if meta_path.exists():
+        # Resume: keep history of earlier launches.
+        with meta_path.open(encoding="utf-8") as f:
+            prev = json.load(f)
+        meta["previous_launches"] = prev.pop("previous_launches", []) + [prev]
     with meta_path.open("w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     return meta_path

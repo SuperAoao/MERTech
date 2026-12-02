@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import signal
 import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 import torch
+import yaml
 from transformers import Wav2Vec2FeatureExtractor
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +23,11 @@ from experiment_config import (  # noqa: E402
     REPO_ROOT,
     apply_experiment_config,
     build_run_dir,
+    compose_experiment,
+    defaulted_keys,
     finalize_run_meta,
+    git_state,
+    protocol_run_dir,
     find_best_checkpoint,
     load_experiment_config,
     load_sslnet_state_dict,
@@ -61,8 +67,29 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--config",
         type=str,
-        default=str(REPO_ROOT / "configs" / "fpt_combined_pn.yaml"),
-        help="Path to experiment YAML config",
+        default=None,
+        help="Legacy: path to a single experiment YAML (missing keys fall back to "
+        "function/config.py). Prefer --protocol/--model/--seed.",
+    )
+    parser.add_argument(
+        "--protocol",
+        type=str,
+        default=None,
+        help="Protocol name in configs/protocols/ (or a YAML path). Must set every "
+        "training/loss/eval key; nothing falls back to config.py.",
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default=None,
+        help="Model name in configs/models/ (or a YAML path). Architecture only.",
+    )
+    parser.add_argument("--seed", type=int, default=None, help="Seed (protocol mode)")
+    parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Protocol mode: allow launching with uncommitted changes "
+        "(they are saved to uncommitted.patch in the run dir).",
     )
     parser.add_argument(
         "--run-dir",
@@ -182,20 +209,75 @@ def run_post_train_test(run_dir: Path) -> int:
     return int(result.returncode)
 
 
+def _install_termination_handler() -> None:
+    """Turn SIGTERM/SIGHUP into SystemExit in the main process so run_meta gets 'killed'."""
+    main_pid = os.getpid()
+
+    def _handler(signum, _frame):
+        if os.getpid() != main_pid:  # DataLoader worker
+            os._exit(128 + signum)
+        raise SystemExit(128 + signum)
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, _handler)
+
+
 def main() -> None:
     args = parse_args()
-    config_path = Path(args.config).resolve()
-    if not config_path.exists():
-        raise FileNotFoundError(f"Config not found: {config_path}")
+    protocol_mode = args.protocol is not None or args.model is not None
+    if protocol_mode:
+        if args.config:
+            raise ValueError("Use either --config or --protocol/--model/--seed, not both")
+        if not (args.protocol and args.model and args.seed is not None):
+            raise ValueError("Protocol mode needs --protocol, --model and --seed")
+        cfg = compose_experiment(args.protocol, args.model, args.seed)
+        config_path = None
+        extra_meta = {"config_mode": "protocol"}
+    else:
+        config_path = Path(
+            args.config or (REPO_ROOT / "configs" / "fpt_combined_pn.yaml")
+        ).resolve()
+        if not config_path.exists():
+            raise FileNotFoundError(f"Config not found: {config_path}")
+        if args.seed is not None:
+            raise ValueError("--seed is only for protocol mode; set seed: in the YAML")
+        cfg = load_experiment_config(config_path)
+        with config_path.open(encoding="utf-8") as f:
+            raw_cfg = yaml.safe_load(f) or {}
+        fell_back = defaulted_keys(raw_cfg)
+        if fell_back:
+            print(
+                "[config] WARNING: %d keys not set in %s, taken from function/config.py "
+                "defaults (see resolved_config.yaml): %s"
+                % (len(fell_back), config_path.name, ", ".join(fell_back))
+            )
+        extra_meta = {"config_mode": "legacy", "defaulted_keys": fell_back}
 
-    cfg = load_experiment_config(config_path)
     training = cfg["training"]
     runs_root = args.runs_root or str(
         default_runs_root_for_dataset(str(cfg.get("dataset", "Guzheng_Tech99")))
     )
 
+    git = git_state()
+    if protocol_mode and git["git_dirty"] and not args.allow_dirty:
+        raise SystemExit(
+            "Refusing to start a protocol run with uncommitted changes:\n  "
+            + "\n  ".join(git["git_dirty_files"][:20])
+            + "\nCommit first, or pass --allow-dirty (changes go to uncommitted.patch)."
+        )
+
     if args.run_dir:
         run_dir = Path(args.run_dir).resolve()
+        run_dir.mkdir(parents=True, exist_ok=True)
+    elif protocol_mode:
+        run_dir = protocol_run_dir(runs_root, cfg).resolve()
+        if run_dir.exists() and not args.resume:
+            raise SystemExit(
+                f"Run dir already exists: {run_dir}\n"
+                "Use --resume to continue it, or a different seed/model/protocol."
+            )
+        if args.resume and not run_dir.exists():
+            raise FileNotFoundError(f"--resume but no run dir at {run_dir}")
         run_dir.mkdir(parents=True, exist_ok=True)
     else:
         if args.resume:
@@ -203,8 +285,21 @@ def main() -> None:
         run_dir = build_run_dir(cfg, runs_root=runs_root)
 
     apply_experiment_config(cfg, run_dir=str(run_dir))
-    snapshot_run(cfg, run_dir, config_path, argv=sys.argv)
+    snapshot_run(cfg, run_dir, config_path, argv=sys.argv, extra_meta=extra_meta)
     set_seed(config_mod.SEED)
+    _install_termination_handler()
+    try:
+        test_rc = _train(args, cfg, training, run_dir)
+    except BaseException as exc:  # noqa: BLE001 - record any abnormal end, then re-raise
+        status = "killed" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
+        finalize_run_meta(run_dir, status=status, error=repr(exc))
+        raise
+    if test_rc:
+        raise SystemExit(test_rc)
+
+
+def _train(args, cfg, training, run_dir: Path) -> int:
+    """Train (and optionally test). Returns the post-train test exit code (0 if skipped)."""
 
     metrics_path = run_dir / "ipt_metrics.jsonl"
     start_epoch = 1
@@ -382,15 +477,13 @@ def main() -> None:
     if args.no_test:
         print("Skipping post-train test (--no-test).")
         print("Test with: python scripts/test.py --run %s" % run_dir)
-        return
+        return 0
 
     if best_ckpt is None:
         print("Skipping post-train test: no best checkpoint to evaluate.")
-        return
+        return 0
 
-    test_rc = run_post_train_test(run_dir)
-    if test_rc != 0:
-        raise SystemExit(test_rc)
+    return run_post_train_test(run_dir)
 
 
 if __name__ == "__main__":

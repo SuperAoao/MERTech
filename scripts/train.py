@@ -210,6 +210,15 @@ def run_post_train_test(run_dir: Path) -> int:
     return int(result.returncode)
 
 
+_TERM_SIGNALS = (signal.SIGTERM, signal.SIGHUP)
+
+
+def _ignore_termination_signals() -> None:
+    """Shield cleanup (writing run_meta) from a second SIGTERM/SIGHUP."""
+    for sig in _TERM_SIGNALS:
+        signal.signal(sig, signal.SIG_IGN)
+
+
 def _install_termination_handler() -> None:
     """Turn SIGTERM/SIGHUP into SystemExit in the main process so run_meta gets 'killed'."""
     main_pid = os.getpid()
@@ -217,9 +226,10 @@ def _install_termination_handler() -> None:
     def _handler(signum, _frame):
         if os.getpid() != main_pid:  # DataLoader worker
             os._exit(128 + signum)
+        _ignore_termination_signals()  # one-shot: later signals must not interrupt cleanup
         raise SystemExit(128 + signum)
 
-    for sig in (signal.SIGTERM, signal.SIGHUP):
+    for sig in _TERM_SIGNALS:
         signal.signal(sig, _handler)
 
 
@@ -292,6 +302,9 @@ def main() -> None:
     try:
         test_rc = _train(args, cfg, training, run_dir)
     except BaseException as exc:  # noqa: BLE001 - record any abnormal end, then re-raise
+        # E.g. BrokenPipeError when the launcher's tee dies, followed by a SIGTERM:
+        # the second signal must not abort the status write below.
+        _ignore_termination_signals()
         status = "killed" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
         finalize_run_meta(run_dir, status=status, error=repr(exc))
         raise

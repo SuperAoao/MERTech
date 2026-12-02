@@ -540,6 +540,14 @@ def build_run_dir(cfg: Dict[str, Any], runs_root: str | Path = DEFAULT_RUNS_ROOT
     return run_dir
 
 
+def _write_json_atomic(path: Path, obj: Dict[str, Any]) -> None:
+    """Write JSON via a temp file + rename so a kill mid-write cannot corrupt it."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(obj, f, indent=2)
+    os.replace(tmp, path)
+
+
 def snapshot_run(
     cfg: Dict[str, Any],
     run_dir: str | Path,
@@ -598,8 +606,7 @@ def snapshot_run(
         with meta_path.open(encoding="utf-8") as f:
             prev = json.load(f)
         meta["previous_launches"] = prev.pop("previous_launches", []) + [prev]
-    with meta_path.open("w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=2)
+    _write_json_atomic(meta_path, meta)
     return meta_path
 
 
@@ -612,8 +619,7 @@ def finalize_run_meta(run_dir: str | Path, **extra: Any) -> None:
     meta.update(extra)
     meta["finished_at"] = datetime.now().isoformat()
     meta["status"] = extra.get("status", "finished")
-    with meta_path.open("w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=2)
+    _write_json_atomic(meta_path, meta)
 
 
 def find_best_checkpoint(run_dir: str | Path) -> Optional[Path]:

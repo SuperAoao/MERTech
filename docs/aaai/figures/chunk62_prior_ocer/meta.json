@@ -1,0 +1,60 @@
+{
+  "track": "58",
+  "seed": 2027,
+  "window_abs_sec": [
+    25,
+    33.0
+  ],
+  "global_chunks": [
+    62,
+    63
+  ],
+  "focus_chunk": 62,
+  "baseline_ckpt": "/home/azha0131/CodeRepo/MERTech/runs/guzheng/2026-10-25_baseline_seed2027/best_e_1300",
+  "guz_ckpt": "/home/azha0131/CodeRepo/MERTech/runs/guzheng/2026-10-25_fpt_tremolo_test_select_seed2027/best_e_1040",
+  "prior_tremolo": {
+    "baseline": {
+      "n_ref": 1,
+      "n_est": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0
+    },
+    "guz": {
+      "n_ref": 1,
+      "n_est": 2,
+      "tp": 1,
+      "fp": 1,
+      "fn": 0
+    }
+  },
+  "ocer_tremolo": {
+    "baseline": {
+      "n_ref": 1,
+      "n_est": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0
+    },
+    "guz": {
+      "n_ref": 1,
+      "n_est": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "prior_tremolo_n_est": {
+    "baseline": 1,
+    "guz": 2,
+    "gt": 1
+  },
+  "ocer_tremolo_n_est": {
+    "baseline": 1,
+    "guz": 1,
+    "gt": 1
+  },
+  "guz_prior_onset_peaks_in_tremolo": 2,
+  "note": "seed2027 chunk62: Prior same-pitch split (2\u21921 under Full OCER), in-window Guz tremolo FN=0 (unlike chunk61 long tremolo)",
+  "display": "matched est ends pinned to GT ends; offset_ratio=None in eval"
+}

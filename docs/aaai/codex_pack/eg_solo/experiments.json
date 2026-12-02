@@ -1,0 +1,352 @@
+{
+  "generated_at": "2026-07-23T16:20:29.381952+00:00",
+  "dataset": "EG_Solo",
+  "instrument": "Erhu / EG solo technique transcription",
+  "n_tech_classes": 9,
+  "class_ids": [
+    "tech_0",
+    "tech_1",
+    "tech_2",
+    "tech_3",
+    "tech_4",
+    "tech_5",
+    "tech_6",
+    "tech_7",
+    "tech_8"
+  ],
+  "class_note": "Labels are integer technique ids 0..8 from tech_label/*.tsv; reports use tech_0..tech_8. Human names not mapped in code.",
+  "split_file": "data/splits/eg_solo/eg_solo_train_test_13.json",
+  "split_summary": {
+    "train_n": 59,
+    "test_n": 13,
+    "validation_n": 0,
+    "test_tracks": [
+      "20_9",
+      "20_14",
+      "20_18",
+      "50_2",
+      "50_4",
+      "50_6",
+      "50_18",
+      "50_25",
+      "50_26",
+      "50_32",
+      "50_40",
+      "50_41",
+      "gym_5"
+    ],
+    "excluded_unlabeled": [
+      "50_37",
+      "50_5"
+    ],
+    "selection_criteria": [
+      "Ignore tech_phrase_label entirely",
+      "Only tracks with both audio/ and tech_label/ are eligible",
+      "Unlabeled audio 50_5 and 50_37 excluded from train/test",
+      "Rare techniques 6 and 8 entirely in train; tech 4 almost entirely in train",
+      "Test stratified by series: 3x series-20 + 9x series-50 + 1x gym",
+      "Prefer mid-duration tracks rich in common techs 0/1/2/3/5/7 for stable high test scores",
+      "Former validation tracks (20_6, 20_8, 50_13, 50_15, 50_24, 50_39) merged into train; model selection on test"
+    ],
+    "split_ratio_note": "13 test / 59 train (former validation folded into train); no held-out validation; checkpoint selection uses test; tech_phrase_label unused",
+    "stats": {
+      "test_n": 13,
+      "train_n": 59,
+      "validation_n": 0,
+      "test_series_counts": {
+        "20": 3,
+        "50": 9,
+        "gym": 1
+      },
+      "train_series_counts": {
+        "20": 16,
+        "50": 38,
+        "gym": 5
+      },
+      "merged_from_validation": [
+        "20_6",
+        "20_8",
+        "50_13",
+        "50_15",
+        "50_24",
+        "50_39"
+      ],
+      "checkpoint_selection": "test",
+      "note": "No held-out validation; ipt_metrics during training are on the test split"
+    }
+  },
+  "protocol": {
+    "name": "eg_test_select",
+    "description": "No held-out validation. Train on all labeled non-test tracks (59). Checkpoint selection and reporting use the same 13-track test split. This is intentional for EG_Solo (rare classes / small data); treat as relative FPT vs baseline only, NOT as a fair held-out Guzheng-style protocol, and NOT as absolute SOTA vs MERTech paper.",
+    "select_metric": "ipt (IPT micro frame F1)",
+    "n_chunks_test": 87
+  },
+  "claim_rules": [
+    "Only compare EG baseline_02 vs EG FPT under the SAME eg_test_select protocol.",
+    "Do NOT mix EG absolute numbers with Guzheng main tables.",
+    "Do NOT claim EG absolute SOTA; scores are modest (note ~15–18%, frame MI ~45–49%).",
+    "Discard 2026-07-20_eg_solo_baseline (best_e_0 aborted).",
+    "Rare techs 4/6/8 mostly/entirely in train; test focuses on common techs — note when discussing per-class zeros.",
+    "Relative finding from current runs: FPT did NOT beat no-FPT baseline on EG under this protocol (frame/note lower)."
+  ],
+  "canonical_baseline_run_id": "2026-07-20_eg_solo_baseline_02",
+  "fpt_run_id": "2026-07-21_eg_solo_fpt",
+  "runs": [
+    {
+      "run_id": "2026-07-20_eg_solo_baseline",
+      "dataset_tag": "eg_solo",
+      "run_dir": "runs/eg_solo/2026-07-20_eg_solo_baseline",
+      "annotation": {
+        "role": "incomplete",
+        "protocol": "eg_test_select",
+        "include_in_main_table": false,
+        "paper_label": "(aborted early, best_e_0)",
+        "notes": "Discarded; use baseline_02."
+      },
+      "model": {
+        "use_fpt": false,
+        "fpt_levels": null,
+        "fpt_num_layers": null,
+        "fpt_num_heads": null,
+        "use_fpt_onset_bypass": null,
+        "use_pn_head": null,
+        "best_checkpoint_metric": "ipt",
+        "tsos_enabled_in_config": false,
+        "dataset": "EG_Solo",
+        "eval_split": null,
+        "split_file": "data/splits/eg_solo/eg_solo_train_test_13.json",
+        "experiment_id": "eg_solo_baseline",
+        "seed": 42
+      },
+      "checkpoint": "runs/eg_solo/2026-07-20_eg_solo_baseline/best_e_0",
+      "checkpoint_name": "best_e_0",
+      "run_meta": {
+        "experiment_id": "eg_solo_baseline",
+        "started_at": "2026-07-20T20:53:01.951713",
+        "source_config": "/home/azha0131/CodeRepo/MERTech/configs/eg_solo/baseline.yaml",
+        "run_dir": "/home/azha0131/CodeRepo/MERTech/runs/eg_solo/2026-07-20_eg_solo_baseline",
+        "command": "scripts/train.py --config configs/eg_solo/baseline.yaml",
+        "git_commit": "cd9ccb32a4af674784775538066944dbfb27121d",
+        "status": "running"
+      },
+      "has_test_json": false,
+      "metrics": {
+        "n_chunks": 39,
+        "ipt_frame_mi_f1": 0.3596818406506988,
+        "ipt_frame_ma_f1": 0.05751735437416462,
+        "ipt_event_mi_f1": 0.0,
+        "ipt_event_ma_f1": 0.0,
+        "note_f1": 0.0,
+        "note_frame_f1": 0.0,
+        "macro_note_f1": 0.0,
+        "onset_peak_f1": 0.0,
+        "tremolo_onset_suppress": false,
+        "per_class_frame_f1": {
+          "tech_0": 0.5176561893674816,
+          "tech_1": 0.0,
+          "tech_2": 0.0,
+          "tech_3": 0.0,
+          "tech_4": 0.0,
+          "tech_5": 0.0,
+          "tech_6": 0.0,
+          "tech_7": 0.0,
+          "tech_8": 0.0
+        },
+        "per_class_event_f1": {
+          "tech_0": 0.0,
+          "tech_1": 0.0,
+          "tech_2": 0.0,
+          "tech_3": 0.0,
+          "tech_4": 0.0,
+          "tech_5": 0.0,
+          "tech_6": 0.0,
+          "tech_7": 0.0,
+          "tech_8": 0.0
+        },
+        "PN_frame_f1": null,
+        "PN_event_f1": null,
+        "tremolo_frame_f1": null,
+        "tremolo_event_f1": null,
+        "source": "runs/eg_solo/2026-07-20_eg_solo_baseline/ipt_metrics.jsonl",
+        "source_kind": "selection_jsonl",
+        "epoch": 1,
+        "checkpoint_metric": "ipt",
+        "checkpoint_score": 0.3596818406506988,
+        "matched_checkpoint_epoch": 0,
+        "warning": "No test/ JSON; from selection logs (EG protocol uses test for selection)."
+      },
+      "extra_evals": {}
+    },
+    {
+      "run_id": "2026-07-20_eg_solo_baseline_02",
+      "dataset_tag": "eg_solo",
+      "run_dir": "runs/eg_solo/2026-07-20_eg_solo_baseline_02",
+      "annotation": {
+        "role": "eg_baseline",
+        "protocol": "eg_test_select",
+        "include_in_main_table": true,
+        "paper_label": "EG_Solo Baseline (no FPT)",
+        "notes": "Canonical EG baseline. Train=all non-test; select+report on test (no held-out val)."
+      },
+      "model": {
+        "use_fpt": false,
+        "fpt_levels": null,
+        "fpt_num_layers": null,
+        "fpt_num_heads": null,
+        "use_fpt_onset_bypass": null,
+        "use_pn_head": null,
+        "best_checkpoint_metric": "ipt",
+        "tsos_enabled_in_config": false,
+        "dataset": "EG_Solo",
+        "eval_split": "test",
+        "split_file": "data/splits/eg_solo/eg_solo_train_test_13.json",
+        "experiment_id": "eg_solo_baseline",
+        "seed": 42
+      },
+      "checkpoint": "runs/eg_solo/2026-07-20_eg_solo_baseline_02/best_e_5045",
+      "checkpoint_name": "best_e_5045",
+      "run_meta": {
+        "experiment_id": "eg_solo_baseline",
+        "started_at": "2026-07-20T21:08:14.994989",
+        "source_config": "/home/azha0131/CodeRepo/MERTech/configs/eg_solo/baseline.yaml",
+        "run_dir": "/home/azha0131/CodeRepo/MERTech/runs/eg_solo/2026-07-20_eg_solo_baseline_02",
+        "command": "scripts/train.py --config configs/eg_solo/baseline.yaml",
+        "git_commit": "cd9ccb32a4af674784775538066944dbfb27121d",
+        "status": "running"
+      },
+      "has_test_json": true,
+      "metrics": {
+        "n_chunks": 87,
+        "ipt_frame_mi_f1": 0.49029498848557956,
+        "ipt_frame_ma_f1": 0.17641703368687742,
+        "ipt_event_mi_f1": 0.17319360176503032,
+        "ipt_event_ma_f1": 0.03945099101539573,
+        "note_f1": 0.17660044150110377,
+        "note_frame_f1": 0.36581024962351116,
+        "macro_note_f1": 0.039970201814980365,
+        "onset_peak_f1": 0.38085106382978723,
+        "tremolo_onset_suppress": false,
+        "per_class_frame_f1": {
+          "tech_0": 0.6073505912432087,
+          "tech_1": 0.05025960539979232,
+          "tech_2": 0.3352538710839035,
+          "tech_3": 0.5264741841437036,
+          "tech_4": 0.0,
+          "tech_5": 0.06841505131128847,
+          "tech_6": 0.0,
+          "tech_7": 0.0,
+          "tech_8": 0.0
+        },
+        "per_class_event_f1": {
+          "tech_0": 0.22897196261682243,
+          "tech_1": 0.014285714285714285,
+          "tech_2": 0.0,
+          "tech_3": 0.0,
+          "tech_4": 0.0,
+          "tech_5": 0.11180124223602485,
+          "tech_6": 0.0,
+          "tech_7": 0.0,
+          "tech_8": 0.0
+        },
+        "PN_frame_f1": null,
+        "PN_event_f1": null,
+        "tremolo_frame_f1": null,
+        "tremolo_event_f1": null,
+        "source": "runs/eg_solo/2026-07-20_eg_solo_baseline_02/test/latest.json",
+        "source_kind": "test_json",
+        "checkpoint": "/home/azha0131/CodeRepo/MERTech/runs/eg_solo/2026-07-20_eg_solo_baseline_02/best_e_5045",
+        "test_time": "2026-07-24T02:18:29.800137",
+        "model_name": "2026-07-20_eg_solo_baseline_02_best_e_5045",
+        "dataset": "EG_Solo"
+      },
+      "extra_evals": {}
+    },
+    {
+      "run_id": "2026-07-21_eg_solo_fpt",
+      "dataset_tag": "eg_solo",
+      "run_dir": "runs/eg_solo/2026-07-21_eg_solo_fpt",
+      "annotation": {
+        "role": "eg_fpt",
+        "protocol": "eg_test_select",
+        "include_in_main_table": true,
+        "paper_label": "EG_Solo + FPT (L3/N1/H8)",
+        "notes": "Same protocol as EG baseline. Compare relatively only; absolute SOTA not claimed."
+      },
+      "model": {
+        "use_fpt": true,
+        "fpt_levels": 3,
+        "fpt_num_layers": 1,
+        "fpt_num_heads": 8,
+        "use_fpt_onset_bypass": null,
+        "use_pn_head": null,
+        "best_checkpoint_metric": "ipt",
+        "tsos_enabled_in_config": false,
+        "dataset": "EG_Solo",
+        "eval_split": "test",
+        "split_file": "data/splits/eg_solo/eg_solo_train_test_13.json",
+        "experiment_id": "eg_solo_fpt",
+        "seed": 42
+      },
+      "checkpoint": "runs/eg_solo/2026-07-21_eg_solo_fpt/best_e_1380",
+      "checkpoint_name": "best_e_1380",
+      "run_meta": {
+        "experiment_id": "eg_solo_fpt",
+        "started_at": "2026-07-21T20:11:15.999763",
+        "source_config": "/home/azha0131/CodeRepo/MERTech/configs/eg_solo/fpt.yaml",
+        "run_dir": "/home/azha0131/CodeRepo/MERTech/runs/eg_solo/2026-07-21_eg_solo_fpt",
+        "command": "scripts/train.py --config configs/eg_solo/fpt.yaml",
+        "git_commit": "c42442c6eb8b7c85d038504a8d376d5d3acc0530",
+        "status": "finished",
+        "best_checkpoint": "/home/azha0131/CodeRepo/MERTech/runs/eg_solo/2026-07-21_eg_solo_fpt/best_e_1380",
+        "save_name": "eg_solo_fpt_MERT-v1-95M",
+        "finished_at": "2026-07-22T03:56:25.544126"
+      },
+      "has_test_json": true,
+      "metrics": {
+        "n_chunks": 87,
+        "ipt_frame_mi_f1": 0.4486927404754025,
+        "ipt_frame_ma_f1": 0.15929136549582582,
+        "ipt_event_mi_f1": 0.15139949109414758,
+        "ipt_event_ma_f1": 0.027729605993340734,
+        "note_f1": 0.15267175572519084,
+        "note_frame_f1": 0.27191746217459517,
+        "macro_note_f1": 0.027933854359353805,
+        "onset_peak_f1": 0.35924617196702,
+        "tremolo_onset_suppress": false,
+        "per_class_frame_f1": {
+          "tech_0": 0.5640411441454135,
+          "tech_1": 0.04502572898799314,
+          "tech_2": 0.2961482558139535,
+          "tech_3": 0.4853191892403864,
+          "tech_4": 0.0,
+          "tech_5": 0.04308797127468581,
+          "tech_6": 0.0,
+          "tech_7": 0.0,
+          "tech_8": 0.0
+        },
+        "per_class_event_f1": {
+          "tech_0": 0.21507352941176472,
+          "tech_1": 0.0,
+          "tech_2": 0.018867924528301886,
+          "tech_3": 0.0,
+          "tech_4": 0.0,
+          "tech_5": 0.015625,
+          "tech_6": 0.0,
+          "tech_7": 0.0,
+          "tech_8": 0.0
+        },
+        "PN_frame_f1": null,
+        "PN_event_f1": null,
+        "tremolo_frame_f1": null,
+        "tremolo_event_f1": null,
+        "source": "runs/eg_solo/2026-07-21_eg_solo_fpt/test/latest.json",
+        "source_kind": "test_json",
+        "checkpoint": "/home/azha0131/CodeRepo/MERTech/runs/eg_solo/2026-07-21_eg_solo_fpt/best_e_1380",
+        "test_time": "2026-07-22T03:56:27.176240",
+        "model_name": "2026-07-21_eg_solo_fpt_best_e_1380",
+        "dataset": "EG_Solo"
+      },
+      "extra_evals": {}
+    }
+  ]
+}

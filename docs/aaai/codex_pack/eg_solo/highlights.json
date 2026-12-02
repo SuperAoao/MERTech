@@ -1,0 +1,53 @@
+{
+  "protocol": "eg_test_select",
+  "baseline": {
+    "run_id": "2026-07-20_eg_solo_baseline_02",
+    "checkpoint": "best_e_5045",
+    "note_f1": 0.17660044150110377,
+    "ipt_frame_mi_f1": 0.49029498848557956,
+    "ipt_frame_ma_f1": 0.17641703368687742,
+    "ipt_event_mi_f1": 0.17319360176503032,
+    "onset_peak_f1": 0.38085106382978723,
+    "per_class_event_f1": {
+      "tech_0": 0.22897196261682243,
+      "tech_1": 0.014285714285714285,
+      "tech_2": 0.0,
+      "tech_3": 0.0,
+      "tech_4": 0.0,
+      "tech_5": 0.11180124223602485,
+      "tech_6": 0.0,
+      "tech_7": 0.0,
+      "tech_8": 0.0
+    },
+    "source": "runs/eg_solo/2026-07-20_eg_solo_baseline_02/test/latest.json"
+  },
+  "fpt": {
+    "run_id": "2026-07-21_eg_solo_fpt",
+    "checkpoint": "best_e_1380",
+    "fpt": "L3/N1/H8",
+    "note_f1": 0.15267175572519084,
+    "ipt_frame_mi_f1": 0.4486927404754025,
+    "ipt_frame_ma_f1": 0.15929136549582582,
+    "ipt_event_mi_f1": 0.15139949109414758,
+    "onset_peak_f1": 0.35924617196702,
+    "per_class_event_f1": {
+      "tech_0": 0.21507352941176472,
+      "tech_1": 0.0,
+      "tech_2": 0.018867924528301886,
+      "tech_3": 0.0,
+      "tech_4": 0.0,
+      "tech_5": 0.015625,
+      "tech_6": 0.0,
+      "tech_7": 0.0,
+      "tech_8": 0.0
+    },
+    "source": "runs/eg_solo/2026-07-21_eg_solo_fpt/test/latest.json"
+  },
+  "relative_fpt_minus_baseline": {
+    "note_f1": -0.023928685775912922,
+    "ipt_frame_mi_f1": -0.04160224801017709,
+    "ipt_event_mi_f1": -0.021794110670882744,
+    "onset_peak_f1": -0.021604891862767206
+  },
+  "finding": "Under eg_test_select, FPT underperforms no-FPT baseline on note / IPT frame / event MI; use as negative/relative ablation, not as EG SOTA."
+}

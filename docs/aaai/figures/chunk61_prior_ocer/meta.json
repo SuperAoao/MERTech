@@ -1,0 +1,26 @@
+{
+  "track": "58",
+  "window_abs_sec": [
+    15,
+    25
+  ],
+  "global_chunks": [
+    60,
+    61
+  ],
+  "focus_chunk": 61,
+  "baseline_ckpt": "/home/azha0131/CodeRepo/MERTech/runs/guzheng/2026-05-21_baseline/best_e_2225",
+  "guz_ckpt": "/home/azha0131/CodeRepo/MERTech/runs/guzheng/2026-07-22_fpt_tremolo_test_select/best_e_1050",
+  "prior_tremolo_n_est": {
+    "baseline": 3,
+    "guz": 3,
+    "gt": 2
+  },
+  "ocer_tremolo_n_est": {
+    "baseline": 3,
+    "guz": 1,
+    "gt": 2
+  },
+  "guz_prior_onset_peaks_in_tremolo": 3,
+  "display": "matched est ends pinned to GT ends; offset_ratio=None in eval"
+}

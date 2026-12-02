@@ -1,0 +1,61 @@
+{
+  "track": "58",
+  "seed": 2027,
+  "window_abs_sec": [
+    34.0,
+    42.0
+  ],
+  "global_chunks": [
+    63,
+    64,
+    65
+  ],
+  "focus_chunk": 64,
+  "baseline_ckpt": "/home/azha0131/CodeRepo/MERTech/runs/guzheng/2026-10-25_baseline_seed2027/best_e_1300",
+  "guz_ckpt": "/home/azha0131/CodeRepo/MERTech/runs/guzheng/2026-10-25_fpt_tremolo_test_select_seed2027/best_e_1040",
+  "prior_tremolo": {
+    "baseline": {
+      "n_ref": 2,
+      "n_est": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 1
+    },
+    "guz": {
+      "n_ref": 2,
+      "n_est": 3,
+      "tp": 2,
+      "fp": 1,
+      "fn": 0
+    }
+  },
+  "ocer_tremolo": {
+    "baseline": {
+      "n_ref": 2,
+      "n_est": 2,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    },
+    "guz": {
+      "n_ref": 2,
+      "n_est": 2,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "prior_tremolo_n_est": {
+    "baseline": 1,
+    "guz": 3,
+    "gt": 2
+  },
+  "ocer_tremolo_n_est": {
+    "baseline": 2,
+    "guz": 2,
+    "gt": 2
+  },
+  "guz_prior_onset_peaks_in_tremolo": 3,
+  "note": "seed2027 chunk64: Prior Guz TP=2 vs Baseline FN=1; Full OCER merges Guz FP (3\u21922); no shared UP miss",
+  "display": "matched est ends pinned to GT ends; offset_ratio=None in eval"
+}

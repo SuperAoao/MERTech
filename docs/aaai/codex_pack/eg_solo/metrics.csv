@@ -1,0 +1,4 @@
+run_id,dataset,protocol,role,include_in_main_table,paper_label,checkpoint,use_fpt,fpt_L,fpt_N,fpt_H,onset_bypass,pn_head,tsos_reported,select_metric,source_kind,note_f1,ipt_frame_mi,ipt_frame_ma,ipt_event_mi,PN_event,tremolo_event,onset_peak
+2026-07-20_eg_solo_baseline,eg_solo,eg_test_select,incomplete,False,"(aborted early, best_e_0)",best_e_0,False,,,,,,False,ipt,selection_jsonl,0.0,0.3596818406506988,0.05751735437416462,0.0,,,0.0
+2026-07-20_eg_solo_baseline_02,eg_solo,eg_test_select,eg_baseline,True,EG_Solo Baseline (no FPT),best_e_5045,False,,,,,,False,ipt,test_json,0.17660044150110377,0.49029498848557956,0.17641703368687742,0.17319360176503032,,,0.38085106382978723
+2026-07-21_eg_solo_fpt,eg_solo,eg_test_select,eg_fpt,True,EG_Solo + FPT (L3/N1/H8),best_e_1380,True,3,1,8,,,False,ipt,test_json,0.15267175572519084,0.4486927404754025,0.15929136549582582,0.15139949109414758,,,0.35924617196702

@@ -1,0 +1,35 @@
+{
+  "canonical_baseline": {
+    "run_id": "2026-05-21_baseline",
+    "checkpoint": "best_e_2225",
+    "note_f1": 0.9130289903365544,
+    "PN_event_f1": 0.5098039215686275,
+    "tremolo_event_f1": 0.33333333333333337,
+    "ipt_frame_mi_f1": 0.9105314812559548
+  },
+  "best_fair_fpt": {
+    "run_id": "2026-07-16_fpt_hparam_L2_N2_H8",
+    "checkpoint": "best_e_1700",
+    "primary_test_tsos": false,
+    "note_f1": 0.9122455789122456,
+    "PN_event_f1": 0.4838709677419355,
+    "tremolo_event_f1_primary": 0.2727272727272727
+  },
+  "tsos_ablation_same_ckpt": {
+    "run_id": "2026-07-16_fpt_hparam_L2_N2_H8",
+    "checkpoint": "best_e_1700",
+    "off_tremolo_event_f1": 0.2727272727272727,
+    "on_tremolo_event_f1": 0.3157894736842105,
+    "delta_pp": 4.3,
+    "frame_unchanged": true
+  },
+  "score_chase_not_fair": {
+    "run_id": "2026-07-22_fpt_tremolo_test_select",
+    "checkpoint": "best_e_1050",
+    "log_epoch": 1051,
+    "note_f1": 0.9150721718697549,
+    "PN_event_f1": 0.5084745762711864,
+    "tremolo_event_f1": 0.33333333333333326
+  },
+  "do_not_use_as_baseline": "2026-07-05_baseline"
+}

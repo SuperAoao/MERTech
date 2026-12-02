@@ -1,0 +1,60 @@
+{
+  "dataset": "EG_Solo",
+  "protocol": "eg_test_select",
+  "split_file": "data/splits/eg_solo/eg_solo_train_test_13.json",
+  "unfair_naive_comparison": {
+    "warning": "Different early_stopping / training length — do not use to claim FPT worse.",
+    "baseline": {
+      "run_id": "2026-07-20_eg_solo_baseline_02",
+      "checkpoint": "best_e_5045",
+      "early_stopping": 1000,
+      "selected_epoch_approx": 5045,
+      "ipt_frame_mi_f1": 0.4903,
+      "note_f1": 0.1766,
+      "source": "runs/eg_solo/2026-07-20_eg_solo_baseline_02/test/latest.json"
+    },
+    "fpt": {
+      "run_id": "2026-07-21_eg_solo_fpt",
+      "checkpoint": "best_e_1380",
+      "early_stopping": 300,
+      "selected_epoch_approx": 1380,
+      "ipt_frame_mi_f1": 0.4487,
+      "note_f1": 0.1527,
+      "source": "runs/eg_solo/2026-07-21_eg_solo_fpt/test/latest.json"
+    }
+  },
+  "aligned_patience_300": {
+    "rule": "Replay ipt_metrics.jsonl; pick max ipt_frame_f1 with early_stopping patience=300",
+    "baseline": {
+      "run_id": "2026-07-20_eg_solo_baseline_02",
+      "epoch": 1191,
+      "ipt_frame_mi_f1": 0.4539265327795794,
+      "ipt_frame_ma_f1": 0.17592565746334754,
+      "ipt_event_mi_f1": 0.15894736842105264,
+      "note_f1": 0.16210526315789475,
+      "onset_peak_f1": 0.3906560636182903,
+      "source": "ipt_metrics.jsonl (test-select logs)"
+    },
+    "fpt": {
+      "run_id": "2026-07-21_eg_solo_fpt",
+      "epoch": 1381,
+      "ipt_frame_mi_f1": 0.4554390182431516,
+      "ipt_frame_ma_f1": 0.1628903331815159,
+      "ipt_event_mi_f1": 0.15315315315315314,
+      "note_f1": 0.15444015444015444,
+      "onset_peak_f1": 0.3602853745541022,
+      "source": "ipt_metrics.jsonl (matches best_e_1380 selection)"
+    },
+    "delta_fpt_minus_baseline": {
+      "ipt_frame_mi_f1": 0.0015124854635722,
+      "note_f1": -0.00766510871774031
+    },
+    "claim": "FPT slightly better on selection metric (IPT frame micro-F1) under matched patience."
+  },
+  "same_epoch_curve": {
+    "n_common_epochs": 337,
+    "fpt_ipt_frame_wins": 283,
+    "fpt_ipt_frame_win_rate": 0.84,
+    "fpt_ipt_frame_win_rate_epoch_le_1500": 0.883
+  }
+}

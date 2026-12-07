@@ -1,0 +1,24 @@
+# FPN-style 2-level pyramid (parallel strided-conv levels, linear upsample + add). Best pyramid in the 2026-11 level sweep.
+# MERTech baseline + FPT (fpn, L2 N1 H8); no PN head, no bypass,
+# learnable residual gate (same as the 2026-11 FPT sweep).
+model_id: fpt_L2N1H8
+model:
+  url: m-a-p/MERT-v1-95M
+  freeze_all: false            # paper: freeze CNN feature extractor only
+  use_fpt: true
+  fpt_levels: 2
+  fpt_num_layers: 1
+  fpt_num_heads: 8
+  fpt_dropout: 0.1
+  fpt_style: fpn
+  fpt_res_gate_mode: learnable
+  fpt_res_gate_value: 1.0
+  use_fpt_onset_bypass: false
+  use_pn_head_bypass: false
+  use_pn_head: false
+  pn_head_context: 5
+  pn_head_hidden: 256
+  pn_head_dropout: 0.2
+  pn_head_use_pluck_gate: false
+  pn_head_use_onset_gate: false
+  pn_fusion_alpha: 0.0

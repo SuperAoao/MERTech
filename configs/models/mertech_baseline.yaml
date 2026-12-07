@@ -10,6 +10,7 @@ model:
   fpt_num_layers: 1
   fpt_num_heads: 8
   fpt_dropout: 0.1
+  fpt_style: fpn
   fpt_res_gate_mode: learnable
   fpt_res_gate_value: 1.0
   use_fpt_onset_bypass: false

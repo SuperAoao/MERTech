@@ -118,6 +118,127 @@ class TemporalPyramidTransformer(nn.Module):
         return x_fused
 
 
+class TemporalUNetTransformer(nn.Module):
+    """
+    U-Net style variant of TemporalPyramidTransformer: x [B, T, D] -> [B, T, D].
+
+    Differences from the FPN-style pyramid above:
+    - Sequential encoder: level l+1 is downsampled from the *encoded* level l
+      (Enc_0 -> down -> Enc_1 -> down -> ...), so coarse levels see processed
+      features instead of the raw input.
+    - Learned upsampling: linear resize to the skip length + Conv1d(k=3).
+    - Skip fusion by concatenation [skip, up] -> 1x1 projection, then a
+      residual local Conv1d(k=3) refinement block at every decoder level, so
+      the fine level can repair boundaries blurred by the coarse context.
+    - Same input/output norms and residual gate as the FPN variant.
+
+    num_levels=1 reduces to norm -> Enc_0 -> norm -> gated residual (no decoder).
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        num_levels: int = 3,
+        num_layers_per_level: int = 1,
+        nhead: int = 8,
+        dropout: float = 0.1,
+        res_gate_mode: Optional[str] = None,
+        res_gate_value: Optional[float] = None,
+    ):
+        super().__init__()
+        if num_levels < 1:
+            raise ValueError("num_levels must be >= 1")
+        if d_model % nhead != 0:
+            raise ValueError(f"d_model ({d_model}) must be divisible by nhead ({nhead})")
+
+        self.d_model = d_model
+        self.num_levels = num_levels
+        mode = (res_gate_mode or getattr(config, "FPT_RES_GATE_MODE", "learnable")).lower()
+        if mode not in ("learnable", "fixed"):
+            raise ValueError(f"res_gate_mode must be learnable|fixed, got {mode!r}")
+        self.res_gate_mode = mode
+        self.res_gate_value = float(
+            res_gate_value
+            if res_gate_value is not None
+            else getattr(config, "FPT_RES_GATE_VALUE", 1.0)
+        )
+
+        def make_encoder() -> nn.TransformerEncoder:
+            layer = nn.TransformerEncoderLayer(
+                d_model=d_model,
+                nhead=nhead,
+                dim_feedforward=4 * d_model,
+                dropout=dropout,
+                batch_first=True,
+                activation="gelu",
+                norm_first=True,
+            )
+            return nn.TransformerEncoder(layer, num_layers=num_layers_per_level)
+
+        n_up = num_levels - 1
+        self.encoders = nn.ModuleList([make_encoder() for _ in range(num_levels)])
+        self.down = nn.ModuleList(
+            [nn.Conv1d(d_model, d_model, kernel_size=3, stride=2, padding=1) for _ in range(n_up)]
+        )
+        # Decoder modules, index i fuses into level i (i = 0 .. L-2).
+        self.up = nn.ModuleList(
+            [nn.Conv1d(d_model, d_model, kernel_size=3, padding=1) for _ in range(n_up)]
+        )
+        self.fuse = nn.ModuleList([nn.Linear(2 * d_model, d_model) for _ in range(n_up)])
+        self.refine_norm = nn.ModuleList([nn.LayerNorm(d_model) for _ in range(n_up)])
+        self.refine = nn.ModuleList(
+            [
+                nn.Sequential(
+                    nn.Conv1d(d_model, d_model, kernel_size=3, padding=1),
+                    nn.GELU(),
+                    nn.Dropout(dropout),
+                )
+                for _ in range(n_up)
+            ]
+        )
+
+        self.norm_in = nn.LayerNorm(d_model)
+        self.norm_out = nn.LayerNorm(d_model)
+        if self.res_gate_mode == "learnable":
+            self.res_gate = nn.Parameter(torch.tensor(0.0))
+        else:
+            self.register_buffer(
+                "res_gate", torch.tensor(self.res_gate_value), persistent=False
+            )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        x: [B, T, D] -> x_fused: [B, T, D]
+        """
+        if x.dim() != 3:
+            raise ValueError(f"Expected x to be [B, T, D], got shape {tuple(x.shape)}")
+
+        h = self.encoders[0](self.norm_in(x))
+        skips = [h]
+        for lvl in range(1, self.num_levels):
+            h = self.down[lvl - 1](h.transpose(1, 2)).transpose(1, 2)  # [B, T/2, D]
+            h = self.encoders[lvl](h)
+            skips.append(h)
+
+        d = skips[-1]
+        for lvl in range(self.num_levels - 2, -1, -1):
+            skip = skips[lvl]
+            up = F.interpolate(
+                d.transpose(1, 2), size=skip.shape[1], mode="linear", align_corners=False
+            )
+            up = self.up[lvl](up).transpose(1, 2)  # [B, T_lvl, D]
+            d = self.fuse[lvl](torch.cat([skip, up], dim=-1))
+            r = self.refine_norm[lvl](d).transpose(1, 2)
+            d = d + self.refine[lvl](r).transpose(1, 2)
+
+        fused = self.norm_out(d)
+        if self.res_gate_mode == "learnable":
+            scale = torch.tanh(self.res_gate)
+        else:
+            scale = self.res_gate
+        return x + scale * fused
+
+
 class PNHead(nn.Module):
     """
     Dedicated PN (dianyin) frame classifier with local temporal context and
@@ -185,7 +306,14 @@ class SSLNet(nn.Module):
         feature_dim = 1024 if encode_size == 24 else 768
         self.fpt = None
         if config.USE_FPT:
-            self.fpt = TemporalPyramidTransformer(
+            fpt_style = getattr(config, "FPT_STYLE", "fpn")
+            if fpt_style == "fpn":
+                fpt_cls = TemporalPyramidTransformer
+            elif fpt_style == "unet":
+                fpt_cls = TemporalUNetTransformer
+            else:
+                raise ValueError(f"FPT_STYLE must be fpn|unet, got {fpt_style!r}")
+            self.fpt = fpt_cls(
                 d_model=feature_dim,
                 num_levels=config.FPT_LEVELS,
                 num_layers_per_level=config.FPT_NUM_LAYERS,

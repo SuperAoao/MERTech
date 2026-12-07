@@ -101,6 +101,8 @@ def summarize(run_dir: Path, annotations: Dict[str, Any]) -> Optional[Dict[str, 
             model.get("fpt_levels", "?"), model.get("fpt_num_layers", "?"),
             model.get("fpt_num_heads", "?"),
         )
+        if model.get("fpt_style", "fpn") != "fpn":
+            arch += " " + str(model["fpt_style"])
         if model.get("fpt_res_gate_mode") == "fixed":
             arch += " gate=fixed"
     elif model.get("use_fpt") is False:

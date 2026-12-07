@@ -50,6 +50,7 @@ def default_experiment_dict() -> Dict[str, Any]:
             "fpt_num_layers": config_mod.FPT_NUM_LAYERS,
             "fpt_num_heads": config_mod.FPT_NUM_HEADS,
             "fpt_dropout": config_mod.FPT_DROPOUT,
+            "fpt_style": config_mod.FPT_STYLE,
             "fpt_res_gate_mode": config_mod.FPT_RES_GATE_MODE,
             "fpt_res_gate_value": config_mod.FPT_RES_GATE_VALUE,
             "use_fpt_onset_bypass": config_mod.USE_FPT_ONSET_BYPASS,
@@ -340,6 +341,10 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
     config_mod.FPT_NUM_LAYERS = int(model.get("fpt_num_layers", config_mod.FPT_NUM_LAYERS))
     config_mod.FPT_NUM_HEADS = int(model.get("fpt_num_heads", config_mod.FPT_NUM_HEADS))
     config_mod.FPT_DROPOUT = float(model.get("fpt_dropout", config_mod.FPT_DROPOUT))
+    fpt_style = str(model.get("fpt_style", "fpn")).lower()
+    if fpt_style not in ("fpn", "unet"):
+        raise ValueError("model.fpt_style must be fpn|unet, got %r" % fpt_style)
+    config_mod.FPT_STYLE = fpt_style
     gate_mode = str(
         model.get("fpt_res_gate_mode", config_mod.FPT_RES_GATE_MODE)
     ).lower()

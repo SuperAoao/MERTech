@@ -36,6 +36,11 @@ FPT_NUM_LAYERS = 1
 # attention heads (must divide MERT hidden dim: 768/1024)
 FPT_NUM_HEADS = 8
 FPT_DROPOUT = 0.1
+# Pyramid style: fpn  = parallel strided-conv pyramid, linear upsample + add
+#                        (TemporalPyramidTransformer, all runs before 2026-12-08)
+#                unet = sequential encoder, learned upsample, concat skip + conv refine
+#                        (TemporalUNetTransformer)
+FPT_STYLE = "fpn"
 # Residual gate after pyramid fusion: x + scale * fused.
 #   learnable: scale = tanh(res_gate), res_gate init 0 (identity at start)
 #   fixed:     scale = FPT_RES_GATE_VALUE (no Parameter; value 1.0 => x + fused)

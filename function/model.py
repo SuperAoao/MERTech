@@ -239,6 +239,121 @@ class TemporalUNetTransformer(nn.Module):
         return x + scale * fused
 
 
+def note_segments_from_onset(onset_bin: torch.Tensor) -> torch.Tensor:
+    """Note segments from a binary onset map.
+
+    onset_bin: [B, T] bool/0-1. A note starts at each rising edge and ends at the
+    next rising edge (or the chunk end). Frames before the first onset of a
+    chunk belong to no segment.
+    Returns LongTensor [S, 3] of (batch, start, end) with end exclusive.
+    """
+    b_size, t_len = onset_bin.shape
+    on = onset_bin.to(torch.int8)
+    prev = torch.zeros_like(on)
+    prev[:, 1:] = on[:, :-1]
+    starts = (on == 1) & (prev == 0)
+    segs = []
+    for b in range(b_size):
+        s = torch.nonzero(starts[b], as_tuple=False).flatten().tolist()
+        for i, a in enumerate(s):
+            e = s[i + 1] if i + 1 < len(s) else t_len
+            segs.append((b, a, e))
+    if not segs:
+        return torch.zeros((0, 3), dtype=torch.long, device=onset_bin.device)
+    return torch.tensor(segs, dtype=torch.long, device=onset_bin.device)
+
+
+def gather_segments(x: torch.Tensor, segs: torch.Tensor):
+    """x: [B, T, C], segs: [S, 3] -> (padded [S, L, C], mask [S, L] bool)."""
+    b_size, t_len, ch = x.shape
+    lens = segs[:, 2] - segs[:, 1]
+    l_max = int(lens.max().item())
+    ar = torch.arange(l_max, device=x.device)
+    mask = ar[None, :] < lens[:, None]
+    pos = (segs[:, 1:2] + ar[None, :]).clamp(max=t_len - 1)
+    flat_idx = segs[:, 0:1] * t_len + pos  # [S, L]
+    out = x.reshape(b_size * t_len, ch)[flat_idx.reshape(-1)].reshape(segs.shape[0], l_max, ch)
+    return out, mask
+
+
+class NoteHead(nn.Module):
+    """
+    Note-level IPT classifier. Pools frame features inside each note segment
+    (attention pooling + masked mean + masked max + log duration), predicts one
+    multi-label IPT logit vector per note, and broadcasts it back to frames.
+
+    The frame-level IPT logits are then fused as
+        frame_logit + tanh(gate_c) * note_logit_broadcast   (gate init 0 -> identity).
+
+    Segments come from onset rising edges: ground-truth onsets during training
+    when an override is set by the trainer, otherwise the model's own onset
+    prediction thresholded at onset_th.
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        num_classes: int,
+        hidden: int = 256,
+        dropout: float = 0.1,
+        broadcast: str = "segment",
+        onset_span: int = 4,
+    ):
+        super().__init__()
+        if broadcast not in ("segment", "onset"):
+            raise ValueError(f"note head broadcast must be segment|onset, got {broadcast!r}")
+        self.broadcast = broadcast
+        self.onset_span = int(onset_span)
+        self.num_classes = num_classes
+        self.proj = nn.Sequential(nn.Linear(d_model, hidden), nn.GELU(), nn.Dropout(dropout))
+        self.att_w = nn.Linear(hidden, hidden)
+        self.att_v = nn.Linear(hidden, 1, bias=False)
+        self.classifier = nn.Sequential(
+            nn.Linear(3 * hidden + 1, hidden),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden, num_classes),
+        )
+        self.gate = nn.Parameter(torch.zeros(num_classes))
+
+    def forward(self, x: torch.Tensor, segs: torch.Tensor):
+        """
+        x: [B, T, D] frame features; segs: [S, 3].
+        Returns (note_logits [S, C], frame_note_logits [B, C, T], att [S, L] or None).
+        """
+        b_size, t_len, _ = x.shape
+        c = self.num_classes
+        if segs.shape[0] == 0:
+            return x.new_zeros((0, c)), x.new_zeros((b_size, c, t_len)), None
+        h = self.proj(x)  # [B, T, H]
+        hs, mask = gather_segments(h, segs)  # [S, L, H], [S, L]
+        score = self.att_v(torch.tanh(self.att_w(hs))).squeeze(-1)  # [S, L]
+        score = score.masked_fill(~mask, float("-inf"))
+        att = torch.softmax(score, dim=1)
+        pooled_att = (att.unsqueeze(-1) * hs).sum(1)
+        m = mask.unsqueeze(-1).to(hs.dtype)
+        lens = mask.sum(1, keepdim=True).clamp(min=1).to(hs.dtype)
+        pooled_mean = (hs * m).sum(1) / lens
+        pooled_max = hs.masked_fill(~mask.unsqueeze(-1), float("-inf")).max(1).values
+        feat = torch.cat([pooled_att, pooled_mean, pooled_max, torch.log(lens)], dim=-1)
+        note_logits = self.classifier(feat)  # [S, C]
+
+        # Broadcast: frame -> segment index (or S = "no segment" -> zero row).
+        seg_of_frame = torch.full((b_size * t_len,), segs.shape[0], dtype=torch.long, device=x.device)
+        for i in range(segs.shape[0]):
+            b, s, e = (int(v) for v in segs[i])
+            if self.broadcast == "onset":
+                e = min(e, s + self.onset_span)
+            seg_of_frame[b * t_len + s: b * t_len + e] = i
+        table = torch.cat([note_logits, note_logits.new_zeros((1, c))], dim=0)
+        frame_note = table[seg_of_frame].reshape(b_size, t_len, c).transpose(1, 2)
+        return note_logits, frame_note, att
+
+    def fuse(self, frame_logits: torch.Tensor, frame_note: torch.Tensor) -> torch.Tensor:
+        """frame_logits, frame_note: [B, C, T]."""
+        return frame_logits + torch.tanh(self.gate).view(1, -1, 1) * frame_note
+
+
 class PNHead(nn.Module):
     """
     Dedicated PN (dianyin) frame classifier with local temporal context and
@@ -341,6 +456,22 @@ class SSLNet(nn.Module):
         self._pn_aux_logit = None
         self._pn_ipt_logit = None
 
+        self.note_head = None
+        if getattr(config, "USE_NOTE_HEAD", False):
+            self.note_head = NoteHead(
+                d_model=feature_dim,
+                num_classes=config.NUM_LABELS,
+                hidden=config.NOTE_HEAD_HIDDEN,
+                dropout=config.NOTE_HEAD_DROPOUT,
+                broadcast=config.NOTE_HEAD_BROADCAST,
+            )
+        # Set by the trainer to the ground-truth onset label [B, 1, T] for one
+        # forward pass (note_head_train_segments: gt); None -> predicted onsets.
+        self._note_onset_override = None
+        self._note_logits = None
+        self._note_segments = None
+        self._note_att = None
+
     def forward(self, x):
         x = x.squeeze(dim=1)
         x_mert = self.frontend(x)  # [B, T_mert, D]
@@ -388,6 +519,22 @@ class SSLNet(nn.Module):
             )
             IPT_pred_out = IPT_pred_out.clone()
             IPT_pred_out[:, config.PN_IDX, :] = fused_pn
+
+        self._note_logits = None
+        self._note_segments = None
+        self._note_att = None
+        if self.note_head is not None:
+            t_len = IPT_pred_out.shape[-1]
+            if self._note_onset_override is not None:
+                onset_bin = self._note_onset_override[:, 0, :t_len] >= 0.5
+            else:
+                onset_bin = torch.sigmoid(onset_pred_deta.squeeze(-1)) >= config.EVAL_ONSET_THRESHOLD
+            segs = note_segments_from_onset(onset_bin)
+            note_logits, frame_note, att = self.note_head(x_task, segs)
+            self._note_logits = note_logits
+            self._note_segments = segs
+            self._note_att = att
+            IPT_pred_out = self.note_head.fuse(IPT_pred_out, frame_note)
 
         return IPT_pred_out,pitch_pred_out,onset_pred_out
 

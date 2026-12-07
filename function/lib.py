@@ -72,6 +72,37 @@ def pn_head_loss(pn_logits, target_ipt, pn_idx=PN_IDX, pos_weight=PN_HEAD_POS_WE
     loss_fn = nn.BCEWithLogitsLoss(weight=weight, reduction="mean")
     return loss_fn(pn_logits, target_pn)
 
+def note_targets(segs, target_ipt):
+    """Multi-hot IPT target per note segment.
+
+    segs: [S, 3] (batch, start, end); target_ipt: [B, C, T].
+    A class is on for a note if it covers >= 50% of the note's labelled frames
+    (frames where any class is on); notes with no labelled frame are all-off.
+    """
+    from model import gather_segments
+
+    t = target_ipt.transpose(1, 2).float()  # [B, T, C]
+    ts, mask = gather_segments(t, segs)  # [S, L, C]
+    labelled = (ts.max(-1).values >= 0.5) & mask  # [S, L]
+    n_lab = labelled.sum(1, keepdim=True).clamp(min=1).float()
+    frac = (ts * labelled.unsqueeze(-1).float()).sum(1) / n_lab  # [S, C]
+    return (frac >= 0.5).float()
+
+
+def note_head_loss(note_logits, segs, target_ipt, gwe):
+    """BCE on note-level logits with the IPT class weights on positives.
+
+    Scaled by batch size to match sp_loss, which sums per-item means.
+    """
+    if note_logits.shape[0] == 0:
+        return note_logits.sum() * 0.0
+    tgt = note_targets(segs, target_ipt)
+    we = gwe.to(note_logits.device).float().view(1, -1)
+    weight = we * tgt + (1.0 - tgt)
+    loss = nn.functional.binary_cross_entropy_with_logits(note_logits, tgt, weight=weight, reduction="mean")
+    return loss * target_ipt.shape[0]
+
+
 def num_params(model):
     params = 0
     for i in model.parameters():

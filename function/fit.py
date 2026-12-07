@@ -588,6 +588,7 @@ class Trainer:
             loss_total_i = 0
             loss_total_o = 0
             loss_total_pn = 0
+            loss_total_note = 0
             print('\n==> Training Epoch #%d lr=%4f' % (e, lr))
 
             for batch_idx, _input in enumerate(tr_loader):
@@ -597,7 +598,14 @@ class Trainer:
                 target_p = Variable(_input[2].to(device))
                 target_o = Variable(_input[3].to(device))
 
-                IPT_pred, pitch_pred, onset_pred = self.model(data)
+                use_note_head = getattr(self.model, "note_head", None) is not None
+                if use_note_head and config_runtime.NOTE_HEAD_TRAIN_SEGMENTS == "gt":
+                    self.model._note_onset_override = target_o
+                try:
+                    IPT_pred, pitch_pred, onset_pred = self.model(data)
+                finally:
+                    if use_note_head:
+                        self.model._note_onset_override = None
 
                 loss = sp_loss(IPT_pred, target, we)
                 loss_p = pitch_loss(pitch_pred, target_p)
@@ -611,6 +619,12 @@ class Trainer:
                     loss_pn = pn_head_loss(self.model._pn_aux_logit, target)
                     loss_all = loss_all + config_runtime.PN_HEAD_LOSS_WEIGHT * loss_pn
                     loss_total_pn += loss_pn.data
+                if use_note_head:
+                    loss_note = note_head_loss(
+                        self.model._note_logits, self.model._note_segments, target, we
+                    )
+                    loss_all = loss_all + config_runtime.NOTE_HEAD_LOSS_WEIGHT * loss_note
+                    loss_total_note += loss_note.data
                 loss_total_i += loss.data
                 loss_total_p += loss_p.data
                 loss_total_o += loss_o.data
@@ -634,6 +648,12 @@ class Trainer:
             print(loss_total_o / len(tr_loader))
             if config_runtime.USE_PN_HEAD:
                 print(loss_total_pn / len(tr_loader))
+            if getattr(self.model, "note_head", None) is not None:
+                gate = torch.tanh(self.model.note_head.gate.detach()).cpu().tolist()
+                print(
+                    "note_head_loss %.6f  gate %s"
+                    % (float(loss_total_note / len(tr_loader)), " ".join("%.4f" % g for g in gate))
+                )
 
             # Full validation (metrics, sweep, failure plots) every validation_interval epochs
             if e % self.validation_interval == 1:

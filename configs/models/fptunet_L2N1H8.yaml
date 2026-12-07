@@ -22,3 +22,9 @@ model:
   pn_head_use_pluck_gate: false
   pn_head_use_onset_gate: false
   pn_fusion_alpha: 0.0
+  use_note_head: false
+  note_head_hidden: 256
+  note_head_dropout: 0.1
+  note_head_broadcast: segment
+  note_head_train_segments: gt
+  note_head_loss_weight: 1.0

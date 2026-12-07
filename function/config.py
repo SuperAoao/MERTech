@@ -59,6 +59,15 @@ PN_HEAD_DROPOUT = 0.2
 PN_HEAD_USE_PLUCK_GATE = True
 PN_HEAD_USE_ONSET_GATE = False
 PN_FUSION_ALPHA = 0.7  # blend: alpha * PN_head + (1-alpha) * IPT channel 6
+# --- Optional note-level IPT head (NoteHead) ---
+# Pools frame features inside onset-delimited notes, predicts one IPT vector per
+# note and adds tanh(gate) * note_logit to the frame logits (gate init 0).
+USE_NOTE_HEAD = False
+NOTE_HEAD_HIDDEN = 256
+NOTE_HEAD_DROPOUT = 0.1
+NOTE_HEAD_BROADCAST = "segment"  # segment: whole note | onset: first 4 frames
+NOTE_HEAD_TRAIN_SEGMENTS = "gt"  # gt: ground-truth onsets in training | pred
+NOTE_HEAD_LOSS_WEIGHT = 1.0  # note-level BCE weight (model-specific aux loss)
 PN_IDX = 6  # dianyin / PN row in IPT_label
 PLUCKS_IDX = 1  # boxian / plucks row
 

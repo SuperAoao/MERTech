@@ -62,6 +62,12 @@ def default_experiment_dict() -> Dict[str, Any]:
             "pn_head_use_pluck_gate": config_mod.PN_HEAD_USE_PLUCK_GATE,
             "pn_head_use_onset_gate": config_mod.PN_HEAD_USE_ONSET_GATE,
             "pn_fusion_alpha": config_mod.PN_FUSION_ALPHA,
+            "use_note_head": config_mod.USE_NOTE_HEAD,
+            "note_head_hidden": config_mod.NOTE_HEAD_HIDDEN,
+            "note_head_dropout": config_mod.NOTE_HEAD_DROPOUT,
+            "note_head_broadcast": config_mod.NOTE_HEAD_BROADCAST,
+            "note_head_train_segments": config_mod.NOTE_HEAD_TRAIN_SEGMENTS,
+            "note_head_loss_weight": config_mod.NOTE_HEAD_LOSS_WEIGHT,
         },
         "training": {
             "lr": 1e-3,
@@ -378,6 +384,20 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
         model.get("pn_head_use_onset_gate", config_mod.PN_HEAD_USE_ONSET_GATE)
     )
     config_mod.PN_FUSION_ALPHA = float(model.get("pn_fusion_alpha", config_mod.PN_FUSION_ALPHA))
+    config_mod.USE_NOTE_HEAD = bool(model.get("use_note_head", False))
+    config_mod.NOTE_HEAD_HIDDEN = int(model.get("note_head_hidden", config_mod.NOTE_HEAD_HIDDEN))
+    config_mod.NOTE_HEAD_DROPOUT = float(model.get("note_head_dropout", config_mod.NOTE_HEAD_DROPOUT))
+    nh_bc = str(model.get("note_head_broadcast", "segment")).lower()
+    if nh_bc not in ("segment", "onset"):
+        raise ValueError("model.note_head_broadcast must be segment|onset, got %r" % nh_bc)
+    config_mod.NOTE_HEAD_BROADCAST = nh_bc
+    nh_seg = str(model.get("note_head_train_segments", "gt")).lower()
+    if nh_seg not in ("gt", "pred"):
+        raise ValueError("model.note_head_train_segments must be gt|pred, got %r" % nh_seg)
+    config_mod.NOTE_HEAD_TRAIN_SEGMENTS = nh_seg
+    config_mod.NOTE_HEAD_LOSS_WEIGHT = float(
+        model.get("note_head_loss_weight", config_mod.NOTE_HEAD_LOSS_WEIGHT)
+    )
 
     config_mod.BATCH_SIZE = int(training.get("batch_size", config_mod.BATCH_SIZE))
     config_mod.EARLY_STOPPING = int(training.get("early_stopping", config_mod.EARLY_STOPPING))

@@ -42,6 +42,53 @@ from metrics_ipt import (  # noqa: E402
 )
 from model import SSLNet  # noqa: E402
 import config as config_mod  # noqa: E402
+import metrics_ipt  # noqa: E402
+
+
+def frame_pp_summary(val_bundle: dict) -> dict:
+    """Frame F1 after MERTech post-processing (the MERTech paper's frame protocol).
+
+    Events are extracted from shared onset + IPT frames and rendered back to
+    frames (lib.compute_metrics_with_note); read from val_bundle["prepost"],
+    which is already computed. Adds a macro F1 (mean of the per-class values).
+    Does not change any existing metric.
+    """
+    pp = val_bundle["prepost"]
+    per_class = [float(x) for x in pp["per_class_frame_f1_after"]]
+    names = list(metrics_ipt.IPT_NAMES)[: len(per_class)]
+    return {
+        "protocol": "post-processed (events from onset+frames rendered to frames; MERTech paper)",
+        "micro_f1": float(pp["after"]["frame_f1"]),
+        "macro_f1": float(sum(per_class) / len(per_class)) if per_class else 0.0,
+        "precision": float(pp["after"]["frame_precision"]),
+        "recall": float(pp["after"]["frame_recall"]),
+        "per_class_f1": dict(zip(names, per_class)),
+    }
+
+
+def format_frame_pp_section(val_bundle: dict, frame_pp: dict) -> str:
+    raw = val_bundle["ipt_default_thresholds"]["frame"]
+    raw_pc = raw["per_class_f1"]
+    if not isinstance(raw_pc, dict):
+        raw_pc = dict(zip(metrics_ipt.IPT_NAMES, raw_pc))
+    bar = "=" * 72
+    lines = [
+        "",
+        bar,
+        "FRAME metrics: raw vs post-processed (PP = MERTech paper frame protocol)",
+        bar,
+        "FRAME  [raw]  MI-F1: %5.1f%%   MA-F1: %5.1f%%" % (100 * raw["micro_f1"], 100 * raw["macro_f1"]),
+        "FRAME  [PP ]  MI-F1: %5.1f%%   MA-F1: %5.1f%%   P/R: %5.1f%% / %5.1f%%" % (
+            100 * frame_pp["micro_f1"], 100 * frame_pp["macro_f1"],
+            100 * frame_pp["precision"], 100 * frame_pp["recall"]),
+        "-" * 72,
+        "class          raw frame   PP frame",
+    ]
+    for name, v in frame_pp["per_class_f1"].items():
+        r = raw_pc.get(name)
+        lines.append("%-12s %9s %9.1f%%" % (name, ("%.1f%%" % (100 * r)) if r is not None else "-", 100 * v))
+    lines.append(bar)
+    return "\n".join(lines) + "\n"
 
 
 def set_seed(seed: int) -> None:
@@ -301,6 +348,8 @@ def main() -> None:
         dataset=config_mod.DATASET,
         test_group=",".join(test_groups),
     )
+    frame_pp = frame_pp_summary(val_bundle)
+    report += format_frame_pp_section(val_bundle, frame_pp)
 
     out_txt = results_dir / safe_filename(f"{model_name}_{test_time_str}.txt")
     out_json = results_dir / safe_filename(f"{model_name}_{test_time_str}.json")
@@ -316,6 +365,7 @@ def main() -> None:
         "test_group": test_groups,
         "metrics": bundle_to_json_serializable(val_bundle),
     }
+    result_payload["metrics"]["frame_pp"] = frame_pp
 
     with out_txt.open("w", encoding="utf-8") as f:
         f.write(report)

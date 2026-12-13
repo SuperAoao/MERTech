@@ -66,3 +66,33 @@
   - 前向加反向的峰值显存：3 s×8 段为 3.3 GB，18 s×1 为 3.3 GB，18 s×2 为 4.5 GB。
   - 加上 AdamW 的优化器状态（约 2.7 GB），估计总共约 8 GB，可以和正在跑的任务同时放进显存。
 - 环境 `muqlc`：torch 2.3.1+cu118、torchvision 0.18.1+cu118、transformers 4.44.2、muq 0.1.0。torchvision 和 transformers 必须固定这两个版本，新版本需要 torch ≥ 2.6，无法和 torch 2.3.1 一起使用。
+
+## 代码（`muqlc/`，环境 `muqlc`）
+
+- **`common.py`**：数据、模型、损失、推理、指标。
+  - 每个 3 s 段单独经过冻结的前端（mel 特征 + 卷积降采样）得到 H0，K 段的 H0 拼起来再送进 Conformer（Eq. 11）。
+  - 分类头按每 75 帧切片分别作用（Eq. 13）。
+- **`train_activity.py`**：训练 B0（K=1）和 B1（K=6，从 B0 best 初始化），按 validation frame MA 选 checkpoint。
+- **`train_onset.py`**：在冻结的 B1 编码器上训练 onset 头。
+  - 编码器特征按 18 s 窗口、6 s 步长缓存，同时得到 B2 的帧概率。
+  - 训练时按 validation event MA 选 checkpoint，用的是默认解码参数。
+  - 之后在 validation 上调解码参数，再解码 test。
+- **`decode.py`**：Eq. 17–20 的事件解码，以及在 validation 上的调参。
+- **`evaluate.py`**：
+  - 按论文口径评估 B0/B1/B2 的 frame 指标；
+  - 读取 onset 阶段的事件结果；
+  - 用我们的 MERTech 评估流程重新打分：把 25 Hz 概率重复成 75 Hz、切成 5 s 片段，输出原始 frame、PP frame 和 extract_notes 事件三种指标。
+- **`run_all.sh`**：等 tmux 会话 `lrfix_unetnote` 结束后，依次跑 B0 → B1 → onset → eval。
+  - 已完成的阶段会跳过，训练中断后可以续训；
+  - 输出在 `runs/guzheng/muqlc_repro/`，进度事件写在 `_events.log`。
+
+## 写代码时新增的假设
+
+6. **25 Hz 帧标签**：沿用 MERTech loader 的取整方式，起点 round(on·25)，终点 round(off·25)。
+7. **短尾段**：不足 3 s 的部分在音频上补零，补出来的帧标为无效，并通过 attention mask 屏蔽。
+8. **解码参数搜索**：对 (θ, NMS, d+, d−) 做全网格搜索，η_c 按类别单独选。论文附录摘要说的是先选 d+、再选 d− 的顺序搜索，这里没有照做。
+9. **onset 头训练中的选择**：每个 epoch 用默认解码参数（θ=0.5、NMS 80 ms、d±=0、η=0.5）算 validation event MA 来选 checkpoint。
+10. **NMS 规则**：只要与已保留峰值的间隔 ≤ 窗口就抑制。峰值定义为 r[t] ≥ r[t−1] 且 r[t] > r[t+1]。
+11. **onset 头的事件集合**：所有标注事件的 onset，同类 1 ms 内的重复已合并。
+
+冒烟测试（12-13）：用 2 首录音、几步迭代，把 B0 → B1 → onset → 解码调参 → 评估整条流程跑通了。

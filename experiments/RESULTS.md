@@ -29,6 +29,19 @@
 
 ---
 
+### 排队中（12-13 23:43 起）
+按顺序执行，每一项都等前一项结束：
+1. `paper_repro_lrfix/fptunet_L3N1H8_note_s42`（U-Net + NoteHead），正在训练。
+2. MuQ-LC 复现（s42）：tmux 会话 `muqlc_repro`，输出在 `runs/guzheng/muqlc_repro/`，计划见 `experiments/muqlc_repro_plan.md`。
+3. HuQin 同域训练：tmux 会话 `huqin_queue`，协议 `huqin_lrfix`，输出在 `runs/huqin/huqin_lrfix/`。
+   - 3 个模型依次跑：mertech_baseline → mertech_baseline_note → fpt_L2N1H8（都是 s42）。
+   - 10 个类别：Normal、Vibrato、UPort、DPort、Trill（含打音）、DTG（顿弓 + 跳弓）、Tremolo、Pizz、DianG、PaoG。
+   - 按曲目划分，同一曲目的各段都在同一侧：train 36 段 48.5 分钟，val 9 段 11.5 分钟，test 12 段 17.4 分钟。
+   - 已知限制：
+     - PaoG 只出现在一首曲子（Sai_Ma）里，它被分进了 train，所以 test 里没有 PaoG，这一类的 F1 恒为 0，会拉低 MA。
+     - test 中 Pizz 只有 4 个、DianG 只有 5 个，这两类的结果不稳定。
+     - 因此报告时要另外给出只算 test 事件数 ≥ 10 的类别的 MA。
+
 ## 1. 协议与可比性
 
 | 协议 | 优化器 | 训练长度 | 状态 |

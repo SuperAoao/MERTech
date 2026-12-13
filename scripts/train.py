@@ -36,6 +36,7 @@ from experiment_config import (  # noqa: E402
     resume_training_state_from_jsonl,
     snapshot_run,
     _is_eg_solo_dataset,
+    _is_huqin_dataset,
 )
 from fit import Trainer  # noqa: E402
 from lib import Data2Torch2  # noqa: E402
@@ -195,9 +196,22 @@ def load_eg_solo_arrays(cfg: dict):
     return Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o
 
 
+def load_huqin_arrays(cfg: dict):
+    from load_data_huqin import load_huqin_split
+
+    split_path = str(cfg.get("split_file") or config_mod.SPLIT_FILE)
+    eval_split = str(cfg.get("eval_split", "validation"))
+    print("[dataset] CCOM-HuQin split=%s eval_split=%s (ckpt selection)" % (split_path, eval_split))
+    Xtr, Ytr, Ytr_p, Ytr_o = load_huqin_split("train", split_path, pad_chunks=True)
+    Xva, Yva, Yva_p, Yva_o = load_huqin_split(eval_split, split_path, pad_chunks=True)
+    return Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o
+
+
 def default_runs_root_for_dataset(dataset: str) -> Path:
     if _is_eg_solo_dataset(dataset):
         return REPO_ROOT / "runs" / "eg_solo"
+    if _is_huqin_dataset(dataset):
+        return REPO_ROOT / "runs" / "huqin"
     return REPO_ROOT / "runs" / "guzheng"
 
 
@@ -413,6 +427,8 @@ def _train(args, cfg, training, run_dir: Path) -> int:
 
     if _is_eg_solo_dataset(config_mod.DATASET):
         Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o = load_eg_solo_arrays(cfg)
+    elif _is_huqin_dataset(config_mod.DATASET):
+        Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o = load_huqin_arrays(cfg)
     else:
         Xtr, Ytr, Ytr_p, Ytr_o, Xva, Yva, Yva_p, Yva_o = load_guzheng_arrays(cfg)
     print("finishing data loading...")

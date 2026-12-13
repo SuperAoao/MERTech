@@ -1,0 +1,173 @@
+{
+  "description": "CCOM-HuQin Excerpts, piece-disjoint ~70/15/15 by duration, random search seed 42",
+  "seed": 42,
+  "score": 3.6545264274007323,
+  "classes": [
+    "Normal",
+    "Vibrato",
+    "UPort",
+    "DPort",
+    "Trill",
+    "DTG",
+    "Tremolo",
+    "Pizz",
+    "DianG",
+    "PaoG"
+  ],
+  "train_tracks": [
+    "AltoBanhu/Luan_Tan_Qin_Sheng-part1/Luan_Tan_Qin_Sheng-part1",
+    "AltoBanhu/Luan_Tan_Qin_Sheng-part2/Luan_Tan_Qin_Sheng-part2",
+    "AltoBanhu/Luan_Tan_Qin_Sheng-part3/Luan_Tan_Qin_Sheng-part3",
+    "AltoBanhu/Luan_Tan_Qin_Sheng-part4/Luan_Tan_Qin_Sheng-part4",
+    "BassBanhu/Chuan_Diao-part1-1/Chuan_Diao-part1-1",
+    "BassBanhu/Chuan_Diao-part1-2/Chuan_Diao-part1-2",
+    "BassBanhu/Chuan_Diao-part2/Chuan_Diao-part2",
+    "BassBanhu/Chuan_Diao-part3-1/Chuan_Diao-part3-1",
+    "BassBanhu/Chuan_Diao-part3-2/Chuan_Diao-part3-2",
+    "Erhu-1/Chang_Cheng_Sui_Xiang/Chang_Cheng_Sui_Xiang",
+    "Erhu-1/Jiang_He_Shui/Jiang_He_Shui",
+    "Erhu-1/Jiangnan_Chun_Se/Jiangnan_Chun_Se",
+    "Erhu-1/Meng_Feng/Meng_Feng",
+    "Erhu-1/Qin_Qiang_Sui_Xiang-part1/Qin_Qiang_Sui_Xiang-part1",
+    "Erhu-1/Qin_Qiang_Sui_Xiang-part2/Qin_Qiang_Sui_Xiang-part2",
+    "Erhu-1/Sai_Ma/Sai_Ma",
+    "Erhu-2/Bei_Ge/Bei_Ge",
+    "Erhu-2/La_Luo_Tuo/La_Luo_Tuo",
+    "Erhu-2/Xi_Song_Gong_Liang/Xi_Song_Gong_Liang",
+    "Erhu-2/Xin_Hun_Bie/Xin_Hun_Bie",
+    "Gaohu/Shuang_Sheng_Hen-part1/Shuang_Sheng_Hen-part1",
+    "Gaohu/Shuang_Sheng_Hen-part2/Shuang_Sheng_Hen-part2",
+    "Gaohu/Wu_Yang_Xian_Sui-part1/Wu_Yang_Xian_Sui-part1",
+    "Gaohu/Wu_Yang_Xian_Sui-part2/Wu_Yang_Xian_Sui-part2",
+    "Gaohu/Wu_Yang_Xian_Sui-part3/Wu_Yang_Xian_Sui-part3",
+    "Gaohu/Wu_Yang_Xian_Sui-part4/Wu_Yang_Xian_Sui-part4",
+    "Gaohu/Wu_Yang_Xian_Sui-part5/Wu_Yang_Xian_Sui-part5",
+    "Gaohu/Wu_Yang_Xian_Sui-part6/Wu_Yang_Xian_Sui-part6",
+    "Gaohu/Zhujiang_Zhi_Lian-part1/Zhujiang_Zhi_Lian-part1",
+    "Gaohu/Zhujiang_Zhi_Lian-part2/Zhujiang_Zhi_Lian-part2",
+    "Gaohu/Zhujiang_Zhi_Lian-part3/Zhujiang_Zhi_Lian-part3",
+    "SopranoBanhu/Da_Gu_Niang_Mei-part1/Da_Gu_Niang_Mei-part1",
+    "SopranoBanhu/Da_Gu_Niang_Mei-part2/Da_Gu_Niang_Mei-part2",
+    "SopranoBanhu/Hua_Bang_zi-part1/Hua_Bang_zi-part1",
+    "SopranoBanhu/Hua_Bang_zi-part2/Hua_Bang_zi-part2",
+    "SopranoBanhu/Hua_Bang_zi-part3/Hua_Bang_zi-part3"
+  ],
+  "train_stats": {
+    "pieces": [
+      "Bei_Ge",
+      "Chang_Cheng_Sui_Xiang",
+      "Chuan_Diao",
+      "Da_Gu_Niang_Mei",
+      "Hua_Bang_zi",
+      "Jiang_He_Shui",
+      "Jiangnan_Chun_Se",
+      "La_Luo_Tuo",
+      "Luan_Tan_Qin_Sheng",
+      "Meng_Feng",
+      "Qin_Qiang_Sui_Xiang",
+      "Sai_Ma",
+      "Shuang_Sheng_Hen",
+      "Wu_Yang_Xian_Sui",
+      "Xi_Song_Gong_Liang",
+      "Xin_Hun_Bie",
+      "Zhujiang_Zhi_Lian"
+    ],
+    "minutes": 48.49,
+    "families": [
+      "banhu",
+      "erhu"
+    ],
+    "class_counts": {
+      "Normal": 5001,
+      "Vibrato": 784,
+      "UPort": 647,
+      "DPort": 567,
+      "Trill": 530,
+      "DTG": 137,
+      "Tremolo": 73,
+      "Pizz": 52,
+      "DianG": 28,
+      "PaoG": 24
+    }
+  },
+  "validation_tracks": [
+    "AltoBanhu/Henan_Bang_zi_Qiang-part1/Henan_Bang_zi_Qiang-part1",
+    "AltoBanhu/Henan_Bang_zi_Qiang-part2/Henan_Bang_zi_Qiang-part2",
+    "Erhu-1/Henan_Xiao_Qu-part1/Henan_Xiao_Qu-part1",
+    "Erhu-1/Henan_Xiao_Qu-part2/Henan_Xiao_Qu-part2",
+    "Erhu-1/The_Third_Erhu_Rhapsody-part1/The_Third_Erhu_Rhapsody-part1",
+    "Erhu-1/The_Third_Erhu_Rhapsody-part2/The_Third_Erhu_Rhapsody-part2",
+    "Erhu-1/Yi_Zhi_Hua/Yi_Zhi_Hua",
+    "Erhu-3/Henan_Xiao_Qu/Henan_Xiao_Qu",
+    "Erhu-3/Xian_Ju_Yin/Xian_Ju_Yin"
+  ],
+  "validation_stats": {
+    "pieces": [
+      "Henan_Bang_zi_Qiang",
+      "Henan_Xiao_Qu",
+      "The_Third_Erhu_Rhapsody",
+      "Xian_Ju_Yin",
+      "Yi_Zhi_Hua"
+    ],
+    "minutes": 11.48,
+    "families": [
+      "banhu",
+      "erhu"
+    ],
+    "class_counts": {
+      "Normal": 1205,
+      "Vibrato": 139,
+      "UPort": 196,
+      "DPort": 210,
+      "Trill": 96,
+      "DTG": 52,
+      "Tremolo": 6,
+      "Pizz": 30,
+      "DianG": 5,
+      "PaoG": 0
+    }
+  },
+  "test_tracks": [
+    "Erhu-2/Shan_Cun_Bian_Le_Yang/Shan_Cun_Bian_Le_Yang",
+    "Erhu-2/Yimeng_Shan_Xiao_Diao/Yimeng_Shan_Xiao_Diao",
+    "Erhu-2/Zhu_Ying_Yao_Hong/Zhu_Ying_Yao_Hong",
+    "Gaohu/Yu_Da_Ba_Jiao/Yu_Da_Ba_Jiao",
+    "SopranoBanhu/Yimeng_Song-part1/Yimeng_Song-part1",
+    "SopranoBanhu/Yimeng_Song-part2/Yimeng_Song-part2",
+    "TenorBanhu/Fen_Shui_Qing-part1/Fen_Shui_Qing-part1",
+    "TenorBanhu/Fen_Shui_Qing-part2/Fen_Shui_Qing-part2",
+    "TenorBanhu/Fen_Shui_Qing-part3/Fen_Shui_Qing-part3",
+    "Zhuihu/Kua_Shandong-part1/Kua_Shandong-part1",
+    "Zhuihu/Kua_Shandong-part2/Kua_Shandong-part2",
+    "Zhuihu/Kua_Shandong-part3/Kua_Shandong-part3"
+  ],
+  "test_stats": {
+    "pieces": [
+      "Fen_Shui_Qing",
+      "Kua_Shandong",
+      "Shan_Cun_Bian_Le_Yang",
+      "Yimeng_Shan_Xiao_Diao",
+      "Yimeng_Song",
+      "Yu_Da_Ba_Jiao",
+      "Zhu_Ying_Yao_Hong"
+    ],
+    "minutes": 17.41,
+    "families": [
+      "banhu",
+      "erhu",
+      "zhuihu"
+    ],
+    "class_counts": {
+      "Normal": 2168,
+      "Vibrato": 291,
+      "UPort": 267,
+      "DPort": 320,
+      "Trill": 146,
+      "DTG": 73,
+      "Tremolo": 12,
+      "Pizz": 4,
+      "DianG": 5,
+      "PaoG": 0
+    }
+  }
+}

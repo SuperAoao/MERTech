@@ -32,6 +32,7 @@ from experiment_config import (  # noqa: E402
     load_sslnet_state_dict,
     resolve_config_for_run,
     _is_eg_solo_dataset,
+    _is_huqin_dataset,
 )
 from load_data import load  # noqa: E402
 from metrics_ipt import (  # noqa: E402
@@ -236,6 +237,12 @@ def main() -> None:
             root=root,
             pad_chunks=False,
         )
+    elif _is_huqin_dataset(config_mod.DATASET):
+        from load_data_huqin import load_huqin_split
+
+        split_name = test_groups[0] if test_groups else "test"
+        print("[dataset] CCOM-HuQin split=%s group=%s" % (config_mod.SPLIT_FILE, split_name))
+        Xte, Yte, _, Yte_o = load_huqin_split(split_name, config_mod.SPLIT_FILE, pad_chunks=False)
     else:
         dataset_root = config_mod.dataset_dir()
         wav_dir = os.path.join(dataset_root, "data")

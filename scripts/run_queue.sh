@@ -6,14 +6,17 @@
 #   PROTOCOL=paper_repro_lrfix QUEUE="mertech_baseline_note:42 fpt_L2N1H8:42" \
 #     tmux new-session -d -s lrfix "bash scripts/run_queue.sh"
 #
-# One line per finished job is appended to runs/guzheng/<protocol>/_events.log
+# One line per finished job is appended to runs/<RUNS_SUBDIR>/<protocol>/_events.log
 # (DONE / FAILED / SKIP), which monitors can tail.
+# RUNS_SUBDIR: guzheng (default) | huqin | eg_solo — must match the protocol's dataset.
+# WAIT_FOR: optional tmux session name; the queue starts only after that session ends.
 set -uo pipefail
 
 ROOT=/home/azha0131/CodeRepo/MERTech
 PROTOCOL=${PROTOCOL:?set PROTOCOL}
 QUEUE=${QUEUE:?set QUEUE as "model:seed model:seed ..."}
-CAMPAIGN_DIR="$ROOT/runs/guzheng/$PROTOCOL"
+RUNS_SUBDIR=${RUNS_SUBDIR:-guzheng}
+CAMPAIGN_DIR="$ROOT/runs/$RUNS_SUBDIR/$PROTOCOL"
 LOG="$CAMPAIGN_DIR/_launch.log"
 EVENTS="$CAMPAIGN_DIR/_events.log"
 mkdir -p "$CAMPAIGN_DIR"
@@ -24,6 +27,12 @@ conda activate guzheng
 cd "$ROOT"
 export PYTHONUNBUFFERED=1
 export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0}
+
+if [[ -n "${WAIT_FOR:-}" ]]; then
+  echo "$(date -Iseconds) WAIT for tmux session $WAIT_FOR" >> "$EVENTS"
+  while tmux has-session -t "=$WAIT_FOR" 2>/dev/null; do sleep 120; done
+  echo "$(date -Iseconds) WAIT_DONE $WAIT_FOR" >> "$EVENTS"
+fi
 
 echo "===== $PROTOCOL queue: $QUEUE  start $(date -Iseconds)  commit $(git rev-parse --short HEAD) ====="
 

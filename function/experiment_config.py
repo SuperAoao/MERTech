@@ -503,11 +503,43 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
 
     if _is_eg_solo_dataset(config_mod.DATASET):
         apply_eg_solo_dataset_overrides(cfg)
+    elif _is_huqin_dataset(config_mod.DATASET):
+        apply_huqin_dataset_overrides(cfg)
 
 
 def _is_eg_solo_dataset(dataset: str) -> bool:
     name = str(dataset).replace("\\", "/").rstrip("/")
     return name == "EG_Solo" or name.endswith("/EG_Solo")
+
+
+def _is_huqin_dataset(dataset: str) -> bool:
+    name = str(dataset).replace("\\", "/").rstrip("/")
+    return name == "CCOM-HuQin" or name.endswith("/CCOM-HuQin")
+
+
+def apply_huqin_dataset_overrides(cfg: Dict[str, Any]) -> None:
+    """Switch label geometry / metric names to CCOM-HuQin (10 techniques, MIDI 50-103)."""
+    import config_huqin as hq
+    import fit as fit_mod
+    import metrics_ipt
+
+    config_mod.NUM_LABELS = hq.NUM_LABELS
+    config_mod.MIN_MIDI = hq.MIN_MIDI
+    config_mod.MAX_MIDI = hq.MAX_MIDI
+    config_mod.BATCH_SIZE = int(cfg.get("training", {}).get("batch_size", hq.BATCH_SIZE))
+    if not getattr(config_mod, "SPLIT_FILE", None):
+        config_mod.SPLIT_FILE = str(cfg.get("split_file", hq.SPLIT_FILE))
+    config_mod.USE_PN_HEAD = False
+    config_mod.USE_PN_HEAD_BYPASS = False
+    config_mod.EVAL_TREMOLO_ONSET_SUPPRESS = False
+    config_mod.FAILURE_FOCUS_CLASSES = [6, 7]
+    metrics_ipt.NUM_LABELS = hq.NUM_LABELS
+    metrics_ipt.IPT_NAMES = list(hq.HUQIN_CLASSES)
+    fit_mod.NUM_LABELS = hq.NUM_LABELS
+    fit_mod.MIN_MIDI = hq.MIN_MIDI
+    fit_mod.MAX_MIDI = hq.MAX_MIDI
+    print("[dataset] CCOM-HuQin overrides: NUM_LABELS=%d MIN_MIDI=%d MAX_MIDI=%d split=%s"
+          % (config_mod.NUM_LABELS, config_mod.MIN_MIDI, config_mod.MAX_MIDI, config_mod.SPLIT_FILE))
 
 
 def apply_eg_solo_dataset_overrides(cfg: Dict[str, Any]) -> None:

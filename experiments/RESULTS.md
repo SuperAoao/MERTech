@@ -1,12 +1,15 @@
 # MERTech / FPT / NoteHead：实验结果记录
 
-更新：2026-12-13 17:00（AEDT）。分支 `exp-snapshot-2026-12-02`。
+更新：2026-12-13 17:30（AEDT）。分支 `exp-snapshot-2026-12-02`。
+
+> **口径更正（12-13）**：MERTech 原文 Table 1 的 frame 指标（90.0 / 80.4）是在后处理之后算的：先用 onset 加帧激活提取事件，再把事件铺回帧来计算。我们之前主表里的 frame 指标是原始帧预测，没有经过后处理，两者口径不同。从这一版起，主表同时给出两种 frame 指标。
 
 数据集：Guzheng_Tech99。官方划分为 train 79 首、validation 10 首、test 10 首；validation 切成 170 个 5 秒片段，test 切成 188 个。
 共 7 个类别：vibrato、plucks、UP、DP、glissando、tremolo、PN。
 
 **评估口径**
-- **frame**：用原始帧概率计算，阈值 0.5，**不经过** MERTech 的后处理。
+- **frame（原始）**：用原始帧概率计算，阈值 0.5，不经过后处理（数据来自测试结果 JSON 的 `ipt_default.frame`）。可以和 MERTech 原文中没有后处理的那一行（IPT+Pitch+Onset：91.4 / 84.5），以及 MuQ-LC 的数字比较。
+- **frame（PP）**：MERTech 的口径。用 `compute_metrics_with_note` 从 onset 和帧激活中提取事件，再用 `notes_to_frames` 把事件铺回帧计算。MI 来自 `prepost.after.frame_f1`，MA 是 `prepost.per_class_frame_f1_after` 中 7 个类别的平均。可以和 MERTech 原文的主结果（90.0 / 80.4）比较。
 - **event**：用共享 onset 加类别帧激活来提取事件。onset 容差 50 ms，不计 offset，类别在 onset 那一帧判定。
 - **MI / MA**：micro F1 和 macro F1。
 - **event MA-T**：去掉 tremolo 后其余 6 类的 event macro F1。test 集只有 1 首曲子含 tremolo，共 11 个事件，波动很大，详见 §4.3。
@@ -20,7 +23,7 @@
 
 | run | 状态 |
 |---|---|
-| `paper_repro_lrfix/fptunet_L3N1H8_note_s42` | 训练中，已到约第 240/2000 个 epoch。12-13 13:10 开始，预计 12-14 晚上结束，结束后自动在 test 上评估 |
+| `paper_repro_lrfix/fptunet_L3N1H8_note_s42` | 训练中，到第 266/2000 个 epoch（12-13 17:28）。目前 validation best 在第 191 个 epoch：frame MI 91.4，frame MA 83.1，event MI 91.5，event MA 70.3。门控在 0.33–0.62 之间。预计 12-14 晚上结束，结束后自动在 test 上评估 |
 
 队列已经排空，下一批实验还没有决定。
 
@@ -40,17 +43,34 @@
 
 ## 2. 主结果：Guzheng_Tech99 test
 
-| 协议 | 模型 | best epoch | frame MI | frame MA | event MI | event MA | event MA-T |
+| 协议 | 模型 | best epoch | frame MI 原始 | frame MA 原始 | frame MI PP | frame MA PP | event MI | event MA | event MA-T |
+|---|---|---|---|---|---|---|---|---|---|
+| — | *MERTech 原文（有后处理）* | | *91.4* | *84.5* | *90.0* | *80.4* | *91.6* | *76.1* | |
+| paper_repro | baseline s42 | 2225 | 91.1 | 82.4 | 89.9 | 80.9 | 91.3 | 74.5 | 81.4 |
+| paper_repro | baseline s2026 | 775 | 91.0 | 81.1 | 88.7 | 74.1 | 89.8 | 65.9 | 73.5 |
+| paper_repro | baseline s2027 | 3680 | 91.4 | 85.1 | 89.8 | 80.5 | 91.7 | 75.4 | 81.6 |
+| **paper_repro** | **baseline（3 个 seed 的均值 ± 标准差）** | | **91.2 ± 0.2** | **82.8 ± 2.0** | **89.4 ± 0.7** | **78.5 ± 3.8** | **90.9 ± 1.0** | **71.9 ± 5.3** | 78.8 ± 4.6 |
+| lrfix | baseline + NoteHead s42 | 1325 | 91.1 | 83.3 | 90.7 | 82.1 | 92.4 | **77.7** | **84.0** |
+| lrfix | FPN（L2N1H8） s42 | 930 | **91.9** | **85.1** | 89.9 | 78.4 | 91.7 | 75.5 | 81.1 |
+| lrfix | FPN + NoteHead s42 | 1605 | 91.6 | 84.0 | **90.8** | **82.4** | **92.7** | 75.1 | 83.2 |
+| lrfix | U-Net（L3N1H8） s42 | 415 | 91.6 | 83.8 | 89.2 | 77.8 | 90.7 | 70.5 | 78.1 |
+| lrfix | U-Net + NoteHead s42 | — | 训练中 | | | | | | |
+
+MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT+Pitch+Onset 行，"PP"两列和 event 两列取自原文的 MERTech 主结果行。
+
+**复现是否成功**：按 PP 口径，paper_repro s42 的 frame 是 89.9 / 80.9，原文是 90.0 / 80.4，几乎一致。原始口径的 91.1 / 82.4 应该和原文中没有后处理的那一行（91.4 / 84.5）比较。
+
+**各类别 frame F1（PP 口径，test）**
+
+| 模型 | vibrato | plucks | UP | DP | glissando | tremolo | PN |
 |---|---|---|---|---|---|---|---|
-| paper_repro | baseline s42 | 2225 | 91.1 | 82.4 | 91.3 | 74.5 | 81.4 |
-| paper_repro | baseline s2026 | 775 | 91.0 | 81.1 | 89.8 | 65.9 | 73.5 |
-| paper_repro | baseline s2027 | 3680 | 91.4 | 85.1 | 91.7 | 75.4 | 81.6 |
-| **paper_repro** | **baseline（3 个 seed 的均值 ± 标准差）** | | **91.2 ± 0.2** | **82.8 ± 2.0** | **90.9 ± 1.0** | **71.9 ± 5.3** | 78.8 ± 4.6 |
-| lrfix | baseline + NoteHead s42 | 1325 | 91.1 | 83.3 | 92.4 | **77.7** | **84.0** |
-| lrfix | FPN（L2N1H8） s42 | 930 | **91.9** | **85.1** | 91.7 | 75.5 | 81.1 |
-| lrfix | FPN + NoteHead s42 | 1605 | 91.6 | 84.0 | **92.7** | 75.1 | 83.2 |
-| lrfix | U-Net（L3N1H8） s42 | 415 | 91.6 | 83.8 | 90.7 | 70.5 | 78.1 |
-| lrfix | U-Net + NoteHead s42 | — | 训练中 | | | | |
+| repro s42 | 79.7 | 94.9 | 82.8 | 81.8 | 97.4 | 81.9 | 48.0 |
+| repro s2026 | 79.3 | 94.3 | 76.6 | 45.8 | 97.2 | 90.2 | 35.5 |
+| repro s2027 | 80.9 | 94.4 | 80.9 | 77.9 | 93.8 | 80.4 | 54.9 |
+| baseline + Note | 81.0 | 95.6 | 81.6 | 80.1 | 94.0 | 90.8 | 51.3 |
+| FPN | 79.9 | 95.1 | 82.9 | 72.3 | 94.1 | 74.3 | 50.4 |
+| FPN + Note | 82.7 | 95.2 | 84.8 | 87.2 | 96.5 | 91.6 | 38.5 |
+| U-Net | 79.8 | 94.6 | 79.4 | 78.8 | 96.7 | 82.8 | 32.3 |
 
 **各类别 event F1（test）**
 
@@ -76,7 +96,8 @@
 
 **目前的结论**（lrfix 下都只有 seed 42 一个 seed）
 - **NoteHead 对 DP 的提升最稳定**：在 baseline 和 FPN 上都从约 77 升到 89.7，event MA-T 提高 2–3 个点。
-- **FPN 主要提升 frame 指标**：frame MA 85.1，是目前最高的。event 指标基本不变。
+- **FPN 只在原始口径下提升 frame 指标**：原始 frame MA 85.1，是目前最高的；但按 PP 口径只有 78.4，比 repro s42 还低。原因是 FPN 的类别激活经常在 onset 之后才亮起，经过后处理就被删掉了（见 §4.6）。
+- **NoteHead 让帧输出和事件输出保持一致**：两个带 NoteHead 的模型经过 PP 后只掉 1.2–1.6 个点，PP 口径下的 frame MA 是目前最高的两个（82.1 和 82.4）。
 - **FPN 加 NoteHead 没有叠加出更好的 event MA**：拖后腿的是 tremolo 和 PN，这两类样本很少，波动大。
 - **U-Net 不如 FPN**：event MA 低 5 个点，best epoch 也很早（第 415 个）。
 - **NoteHead 的门控**：在训练中从 0 涨到 0.40–0.63，说明音符头确实被使用了。
@@ -150,11 +171,22 @@
 - 截得越短越差，DP 掉得最多（test 89.7 → 82.8）。下滑音的音高变化发生在起音之后，整段池化正好能看到。
 - Tech99 的标注中，93.6% 的音符 offset 正好等于下一个音符的 onset，5.9% 和后一个音重叠，0.5% 后面有静音。所以"onset 到下一个 onset"的切法和标注的定义基本一致。
 
-### 4.6 MERTech 后处理对 frame 指标的影响（repro s42 test，`prepost` 字段）
-- 后处理前后对比：frame P 92.0 → 93.3，R 89.7 → 86.8，frame MA 82.4 → 80.9。
-- 降得最多的类：tremolo −6.2，UP −3.5，vibrato −2.6。
-- 原因：后处理只保留"从 onset 开始的连续激活"里的帧。类别激活比 onset 晚、onset 漏检、或者激活中途断开时，这些帧都会被删掉。
-- 我们报告的 frame 指标用的是原始帧预测，不受这一点影响。
+### 4.6 MERTech 后处理对 frame 指标的影响（test，`prepost` 字段）
+
+| 模型 | frame MA：原始 → PP | 变化 | frame R：原始 → PP | frame P：原始 → PP |
+|---|---|---|---|---|
+| repro s42 | 82.4 → 80.9 | −1.5 | 89.7 → 86.8 | 92.0 → 93.3 |
+| FPN | 85.1 → 78.4 | **−6.7** | 90.6 → 86.2 | 92.9 → 93.8 |
+| U-Net | 83.8 → 77.8 | −6.0 | 90.0 → 84.7 | 92.8 → 94.1 |
+| baseline + Note | 83.3 → 82.1 | −1.2 | 89.8 → 88.9 | 91.9 → 92.6 |
+| FPN + Note | 84.0 → 82.4 | −1.6 | 89.9 → 88.0 | 92.9 → 93.9 |
+
+表中 P 和 R 的"原始"值取自 `prepost.before`，它是用 mir_eval 在所有片段拼接后的结果上算的，和主表的原始 frame 有 0.2–0.3 的差别。
+
+- **原因**：后处理只保留"从 onset 那一帧开始的连续类别激活"里的帧。类别激活比 onset 晚亮、onset 漏检、或者激活中途断开时，这些帧都会被删掉。所以 recall 下降，precision 略升。
+- **FPN 损失最大**：tremolo 从 94.6 降到 74.3，DP 从 83.9 降到 72.3，UP 从 89.8 降到 82.9。
+- **NoteHead 几乎不受影响**：FPN + NoteHead 的 tremolo 从 92.1 到 91.6，DP 从 87.4 到 87.2。因为 NoteHead 把整个音符的判断广播到包括 onset 那一帧在内的整段，类别激活从 onset 开始就是亮的，而且整段连续。
+- **报告要求**：论文表格必须注明 frame 指标是原始口径还是 PP 口径。和 MERTech 原文主结果比较时用 PP 口径，和 MuQ-LC 或原文没有后处理的那一行比较时用原始口径。
 
 ---
 
@@ -191,5 +223,8 @@
 1. lrfix 下不带 NoteHead 的 baseline：用来拆开优化器修复和 NoteHead 的贡献。
 2. 主要模型补跑 seed 2026 和 2027：baseline + Note、FPN、FPN + Note。
 3. 可学习 NoteHead 与零参数投票在同一个 checkpoint 上的对比，以及门控固定为 0、各池化成分的消融。
-4. 论文报告口径：per-class 表注明各类事件数，同时给出 event MA-T。
+4. 论文报告口径：
+   - per-class 表注明各类事件数，同时给出 event MA-T；
+   - frame 指标同时报告原始口径和 PP 口径；
+   - 让 test.py 生成的报告直接输出 PP 口径的 frame MA（目前只能从 `prepost` 字段算出来）。
 5. 可选：在 HuQin 上训练和评估，检验同领域切分下 NoteHead 是否有效；或者针对 PN 和 DP 做按类别的片段重采样。

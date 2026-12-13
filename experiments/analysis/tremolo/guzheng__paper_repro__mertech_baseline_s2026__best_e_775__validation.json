@@ -1,0 +1,164 @@
+{
+  "run": "/home/azha0131/CodeRepo/MERTech/runs/guzheng/paper_repro/mertech_baseline_s2026",
+  "checkpoint": "best_e_775",
+  "split": "validation",
+  "n_chunks": 170,
+  "onset_th": 0.5,
+  "frame_th": 0.5,
+  "event_f1": {
+    "base": 0.0,
+    "tsos_lb0": 0.0,
+    "tsos_lb3": 0.0909090909090909,
+    "tsos_lb5": 0.0909090909090909,
+    "oracle_onset": 0.4615384615384615,
+    "oracle_frames": 0.2857142857142857
+  },
+  "taxonomy": {
+    "n_ref": 10,
+    "n_est": 13,
+    "tp": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "fn": {
+      "trem_late": 4,
+      "no_pred_onset": 5,
+      "trem_absent": 1
+    },
+    "fn_trem_absent_pred_class": {
+      "UP": 1
+    },
+    "fn_no_onset_nearest_pred_peak_offset": [
+      8,
+      -4,
+      11,
+      -66,
+      6
+    ],
+    "fp": {
+      "inside_no_gt_onset": 7,
+      "inside_region_from_chunk_start": 2,
+      "other": 1,
+      "outside": 3
+    },
+    "fp_outside_gt_class": {
+      "plucks": 1,
+      "none": 2
+    }
+  },
+  "regions": {
+    "n_regions": 12,
+    "mean_len_frames": 124.08333333333333,
+    "gt_onsets_per_region": {
+      "1": 8,
+      "0": 3,
+      "2": 1
+    },
+    "pred_onsets_per_region": {
+      "2": 3,
+      "1": 4,
+      "0": 3,
+      "4": 2
+    },
+    "from_chunk_start": 3,
+    "mean_pred_trem_cover": 0.5840743045134432
+  },
+  "region_list": [
+    {
+      "start": 170,
+      "from_chunk_start": false,
+      "len_frames": 205,
+      "gt_onsets": 1,
+      "pred_onsets": 2,
+      "pred_trem_cover": 0.9073170731707317
+    },
+    {
+      "start": 0,
+      "from_chunk_start": true,
+      "len_frames": 95,
+      "gt_onsets": 0,
+      "pred_onsets": 2,
+      "pred_trem_cover": 0.3157894736842105
+    },
+    {
+      "start": 156,
+      "from_chunk_start": false,
+      "len_frames": 219,
+      "gt_onsets": 1,
+      "pred_onsets": 1,
+      "pred_trem_cover": 0.954337899543379
+    },
+    {
+      "start": 0,
+      "from_chunk_start": true,
+      "len_frames": 41,
+      "gt_onsets": 0,
+      "pred_onsets": 0,
+      "pred_trem_cover": 0.0
+    },
+    {
+      "start": 28,
+      "from_chunk_start": false,
+      "len_frames": 126,
+      "gt_onsets": 1,
+      "pred_onsets": 2,
+      "pred_trem_cover": 0.9920634920634921
+    },
+    {
+      "start": 201,
+      "from_chunk_start": false,
+      "len_frames": 128,
+      "gt_onsets": 1,
+      "pred_onsets": 0,
+      "pred_trem_cover": 1.0
+    },
+    {
+      "start": 93,
+      "from_chunk_start": false,
+      "len_frames": 180,
+      "gt_onsets": 2,
+      "pred_onsets": 1,
+      "pred_trem_cover": 0.9444444444444444
+    },
+    {
+      "start": 128,
+      "from_chunk_start": false,
+      "len_frames": 247,
+      "gt_onsets": 1,
+      "pred_onsets": 1,
+      "pred_trem_cover": 0.9757085020242915
+    },
+    {
+      "start": 0,
+      "from_chunk_start": true,
+      "len_frames": 43,
+      "gt_onsets": 0,
+      "pred_onsets": 0,
+      "pred_trem_cover": 0.0
+    },
+    {
+      "start": 166,
+      "from_chunk_start": false,
+      "len_frames": 85,
+      "gt_onsets": 1,
+      "pred_onsets": 4,
+      "pred_trem_cover": 0.4
+    },
+    {
+      "start": 252,
+      "from_chunk_start": false,
+      "len_frames": 104,
+      "gt_onsets": 1,
+      "pred_onsets": 4,
+      "pred_trem_cover": 0.5192307692307693
+    },
+    {
+      "start": 194,
+      "from_chunk_start": false,
+      "len_frames": 16,
+      "gt_onsets": 1,
+      "pred_onsets": 1,
+      "pred_trem_cover": 0.0
+    }
+  ]
+}

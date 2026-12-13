@@ -959,3 +959,6 @@ OpenDelta/
 output/
 *.bak
 docs/aaai/codex_pack.zip
+
+# cached model predictions from analysis scripts
+experiments/analysis/*/cache/

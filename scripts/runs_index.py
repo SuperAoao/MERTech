@@ -113,6 +113,8 @@ def summarize(run_dir: Path, annotations: Dict[str, Any]) -> Optional[Dict[str, 
         arch += " +PN"
     if model.get("use_fpt_onset_bypass"):
         arch += " +onset_bypass"
+    if model.get("use_note_head"):
+        arch += " +note"
 
     fixed = _get(cfg, "training.use_fixed_optimizer_scheduler")
     lr_schedule = {True: "fixed", False: "legacy"}.get(fixed, "?")

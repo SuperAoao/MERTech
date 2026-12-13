@@ -8,4 +8,27 @@
 # guzheng/2026-07-22_fpt_tremolo_test_select:
 #   status: invalid
 #   note: checkpoint selected on test split (eval_split=test)
-{}
+
+
+guzheng/2026-07-22_fpt_tremolo_test_select:
+  status: invalid
+  note: checkpoint selected on test split (eval_split=test); test numbers not reportable
+guzheng/2026-07-25_fpt_tremolo_test_select_gate1:
+  status: invalid
+  note: checkpoint selected on test split (eval_split=test)
+guzheng/2026-10-25_fpt_tremolo_test_select_seed2026:
+  status: invalid
+  note: checkpoint selected on test split (eval_split=test)
+guzheng/2026-10-25_fpt_tremolo_test_select_seed2027:
+  status: invalid
+  note: checkpoint selected on test split (eval_split=test)
+guzheng/2026-10-29_gate1_seed2026:
+  status: invalid
+  note: checkpoint selected on test split (eval_split=test)
+guzheng/2026-10-29_gate1_seed2027:
+  status: invalid
+  note: checkpoint selected on test split (eval_split=test)
+guzheng/paper_repro/mertech_baseline_s42:
+  note: paper reproduction (legacy per-epoch optimizer rebuild); canonical baseline
+guzheng/paper_repro_lrfix/mertech_baseline_note_s42:
+  note: lrfix + NoteHead; first lrfix queue run

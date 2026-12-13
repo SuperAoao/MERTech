@@ -1,0 +1,195 @@
+# MERTech / FPT / NoteHead：实验结果记录
+
+更新：2026-12-13 17:00（AEDT）。分支 `exp-snapshot-2026-12-02`。
+
+数据集：Guzheng_Tech99。官方划分为 train 79 首、validation 10 首、test 10 首；validation 切成 170 个 5 秒片段，test 切成 188 个。
+共 7 个类别：vibrato、plucks、UP、DP、glissando、tremolo、PN。
+
+**评估口径**
+- **frame**：用原始帧概率计算，阈值 0.5，**不经过** MERTech 的后处理。
+- **event**：用共享 onset 加类别帧激活来提取事件。onset 容差 50 ms，不计 offset，类别在 onset 那一帧判定。
+- **MI / MA**：micro F1 和 macro F1。
+- **event MA-T**：去掉 tremolo 后其余 6 类的 event macro F1。test 集只有 1 首曲子含 tremolo，共 11 个事件，波动很大，详见 §4.3。
+- **checkpoint 选择**：在 validation 上进行。表格中的 test 数字都是用选中的那个 checkpoint 跑一次得到的。
+
+自动生成的全量索引见 `experiments/runs_index.csv`（由 `scripts/runs_index.py` 生成），人工标注见 `experiments/run_annotations.yaml`。
+
+---
+
+## 0. 当前状态
+
+| run | 状态 |
+|---|---|
+| `paper_repro_lrfix/fptunet_L3N1H8_note_s42` | 训练中，已到约第 240/2000 个 epoch。12-13 13:10 开始，预计 12-14 晚上结束，结束后自动在 test 上评估 |
+
+队列已经排空，下一批实验还没有决定。
+
+---
+
+## 1. 协议与可比性
+
+| 协议 | 优化器 | 训练长度 | 状态 |
+|---|---|---|---|
+| `paper_repro` | 沿用上游的写法：每个 epoch 重建 SGD 和 LambdaLR，动量每个 epoch 清零 | early stop，patience 1000 | 已冻结 |
+| `paper_repro_lrfix` | SGD 只建一次（lr 1e-3，momentum 0.9，wd 1e-4）；CosineAnnealingLR 每个 batch 更新一次，周期为 2000 epoch × 150 iter，学习率从 1e-3 降到 1e-5 | 固定 2000 epoch，不做 early stop | 已冻结 |
+
+- 这两个协议下的 run 都在 validation 上选 checkpoint，可以互相比较，但它们混了"优化器修复"这一个变量。
+- **2026-11 之前的旧 run 不能直接比较**。协议不统一：有的用 legacy 调度、有的开了 TSOS、有的带 PN 头，`eval_split` 也大多没有记录。其中 6 个是在 **test 上选的 checkpoint**，已在 `run_annotations.yaml` 里标为 `invalid`（见 §3）。
+
+---
+
+## 2. 主结果：Guzheng_Tech99 test
+
+| 协议 | 模型 | best epoch | frame MI | frame MA | event MI | event MA | event MA-T |
+|---|---|---|---|---|---|---|---|
+| paper_repro | baseline s42 | 2225 | 91.1 | 82.4 | 91.3 | 74.5 | 81.4 |
+| paper_repro | baseline s2026 | 775 | 91.0 | 81.1 | 89.8 | 65.9 | 73.5 |
+| paper_repro | baseline s2027 | 3680 | 91.4 | 85.1 | 91.7 | 75.4 | 81.6 |
+| **paper_repro** | **baseline（3 个 seed 的均值 ± 标准差）** | | **91.2 ± 0.2** | **82.8 ± 2.0** | **90.9 ± 1.0** | **71.9 ± 5.3** | 78.8 ± 4.6 |
+| lrfix | baseline + NoteHead s42 | 1325 | 91.1 | 83.3 | 92.4 | **77.7** | **84.0** |
+| lrfix | FPN（L2N1H8） s42 | 930 | **91.9** | **85.1** | 91.7 | 75.5 | 81.1 |
+| lrfix | FPN + NoteHead s42 | 1605 | 91.6 | 84.0 | **92.7** | 75.1 | 83.2 |
+| lrfix | U-Net（L3N1H8） s42 | 415 | 91.6 | 83.8 | 90.7 | 70.5 | 78.1 |
+| lrfix | U-Net + NoteHead s42 | — | 训练中 | | | | |
+
+**各类别 event F1（test）**
+
+| 模型 | vibrato | plucks | UP | DP | glissando | tremolo | PN |
+|---|---|---|---|---|---|---|---|
+| repro s42 | 80.0 | 95.3 | 88.7 | 77.4 | 96.0 | 33.3 | 51.0 |
+| repro s2026 | 78.8 | 94.6 | 80.6 | 53.8 | 96.5 | 20.0 | 36.7 |
+| repro s2027 | 82.6 | 95.2 | 86.6 | 73.3 | 94.9 | 38.1 | 57.1 |
+| baseline + Note | 82.8 | 96.0 | 86.6 | **89.7** | 94.5 | 40.0 | 54.2 |
+| FPN | 80.9 | 95.8 | 86.4 | 76.9 | 94.9 | 41.7 | 51.7 |
+| FPN + Note | 82.8 | 96.5 | 88.5 | **89.7** | 97.0 | 26.1 | 44.9 |
+| U-Net | 81.0 | 95.2 | 82.2 | 76.9 | 94.9 | 25.0 | 38.6 |
+
+**validation best（选 checkpoint 时的分数）**
+
+| 模型 | frame MI | frame MA | event MI | event MA |
+|---|---|---|---|---|
+| repro s42 / s2026 / s2027 | 91.3 / 91.0 / 91.1 | 81.6 / 82.1 / 80.5 | 91.0 / 89.5 / 90.7 | 69.7 / 65.7 / 70.3 |
+| baseline + Note | 91.1 | 81.8 | 92.0 | 75.3 |
+| FPN | 91.2 | 82.0 | 91.3 | 71.2 |
+| FPN + Note | 90.9 | 81.3 | 92.5 | 73.6 |
+| U-Net | 92.3 | 84.2 | 90.5 | 69.3 |
+
+**目前的结论**（lrfix 下都只有 seed 42 一个 seed）
+- **NoteHead 对 DP 的提升最稳定**：在 baseline 和 FPN 上都从约 77 升到 89.7，event MA-T 提高 2–3 个点。
+- **FPN 主要提升 frame 指标**：frame MA 85.1，是目前最高的。event 指标基本不变。
+- **FPN 加 NoteHead 没有叠加出更好的 event MA**：拖后腿的是 tremolo 和 PN，这两类样本很少，波动大。
+- **U-Net 不如 FPN**：event MA 低 5 个点，best epoch 也很早（第 415 个）。
+- **NoteHead 的门控**：在训练中从 0 涨到 0.40–0.63，说明音符头确实被使用了。
+- **还缺什么**：lrfix 下不带 NoteHead 的 baseline（用来拆开优化器修复和 NoteHead 各自的作用），以及多个 seed。
+
+---
+
+## 3. 旧 run（2026-05 至 11，validation best，不同协议之间不可比）
+
+数字取自 `runs_index.csv`，都是 validation 上 best checkpoint 的分数。
+
+| 系列 | run | frame MI | frame MA | event MI | event MA | 备注 |
+|---|---|---|---|---|---|---|
+| baseline | 2026-07-05_baseline | 90.5 | 82.1 | 90.9 | 71.4 | `NOT_CANONICAL_BASELINE.md` |
+| baseline | 2026-10-25_baseline_seed2026 / 2027 | 90.7 / 90.4 | 81.4 / 79.8 | 89.3 / 90.2 | 65.0 / 69.7 | |
+| PN 头系列 | 2026-06-22 至 07-08（L3N1H8 + PN 的各种变体） | 90.1–90.6 | 80.4–83.0 | 89.8–90.9 | 66.6–71.3 | PN 头一直没有带来收益 |
+| hparam（+PN） | L2N1H4 / L2N1H8 / L2N2H4 / L2N2H8 / L3N1H4 | 90.2–91.0 | 81.4–84.0 | 90.2–91.2 | 67.9–73.9 | 都是 fixed 调度 + TSOS |
+| hparam（L4） | L4N1H4 / L4N1H8 / L4N2H4 / L4N2H8 | 91.4–91.8 | 80.8–82.2 | 89.0–89.9 | 64.7–66.2 | |
+| flat L1N3H8 | 主 run / s2026 / s2027 | 91.7 / 92.0 / 91.3 | 80.9 / 81.5 / 80.0 | 91.6 / 91.1 / 91.1 | 71.9 / 68.5 / 69.6 | |
+| level sweep（N1H8） | L1 / L2 / L3 / L5 / L6 | 92.4 / 91.9 / 92.0 / 91.6 / 91.7 | 82.3 / 82.1 / 82.6 / 81.0 / 79.8 | 91.8 / 91.6 / 92.0 / 89.5 / 89.6 | 70.7 / 71.7 / 68.9 / 64.3 / 61.0 | L2 的 event 最好；层数越多，event 越差 |
+| level sweep（L1） | N1H4 / N2H4 / N2H8 | 92.0 / 91.8 / 91.9 | 82.0 / 82.9 / 82.0 | 91.7 / 91.2 / 92.1 | 71.4 / 68.9 / **74.6** | |
+| **invalid** | 07-22 tremolo_test_select、07-25 gate1、10-25 test_select s2026/s2027、10-29 gate1 s2026/s2027 | — | — | — | — | 在 test 上选的 checkpoint，不能报告 |
+| EG_Solo | 07-21 fpt、07-24 baseline_onset05 | — | — | — | — | 在 test 上选的 checkpoint，只作参考 |
+
+---
+
+## 4. 离线分析（不训练，只用已有 checkpoint）
+
+结果都在 `experiments/analysis/` 下，脚本在 `scripts/` 下。
+
+### 4.1 边界误差（`analyze_boundary_errors.py`，validation）
+- 各模型离类别边界 ≤3 帧的错误都在 1220 个左右，占全部错误的 11–13%；约 64% 的错误离任何边界都 ≥16 帧。
+- 就算把所有 ≤3 帧的边界错误都修好，frame MI 最多也只能提高约 1 个点。
+- FPT 的提升来自远离边界的错误减少，否定了"粗层会把边界弄模糊"的假设。
+
+### 4.2 零参数音符投票（`analyze_note_voting.py`，validation event MA）
+
+| checkpoint | 不投票 | onset_only 投票 |
+|---|---|---|
+| repro s42 / s2026 / s2027 | 69.7 / 65.7 / 70.3 | 71.6 / 70.7 / 72.8 |
+| L1N1 / L2 / L1N2 / L6 | 70.5 / 71.6 / 74.4 / 61.0 | 74.3 / 76.4 / 76.9 / 76.2 |
+
+- 投票对 frame 指标的影响在 ±0.4 以内。提升主要来自 tremolo、DP、glissando 和 vibrato，对 PN 没有作用。
+- 投票后 baseline 三个 seed 之间的差距缩小了一半。
+- 这对应 Li 等人在 ISMIR 2022 提出的规则式融合，在论文里应当作为 NoteHead 的对照基线。
+
+### 4.3 tremolo 事件（`analyze_tremolo_events.py`）
+- 含 tremolo 的曲子：test 只有 1 首（11 个事件），validation 2 首（9 个事件），train 10 首（56 个事件）。
+- **test 里有 5 个 tremolo 事件被所有 6 个 checkpoint 都漏掉了**。原因是预测的 onset 比标注晚 5–10 帧（65–130 ms）。其他类别的 onset 有 99–100% 落在 ±3 帧以内。
+- 从音频看，tremolo 中标注 onset 与起音能量峰的时间差超过 50 ms 的比例是 29–50%，其他类只有 0–7%。
+- 把容差放宽到 100 / 150 ms 后，tremolo 的 F1 从 26–42 升到 50–61 / 58–78。已有的 TSOS 后处理只带来 +0–9。
+- 结论：tremolo 的 event F1 主要受 onset 时间偏差和样本太少影响，帧分类本身没问题，数据增强解决不了。
+
+### 4.4 PN（之前的分析）
+- PN 事件数：train 160 个，validation 17 个，test 32 个（来自 3 首曲子）。
+- 模型输出的 PN 概率两极分化，调阈值没有用。validation 上 17 段 PN 里有 6 段完全没检出。
+- 漏掉的 PN 被判成了 pluck 或 vibrato；误报的 PN 大多出现在 vibrato 上。
+
+### 4.5 NoteHead 池化窗口上限（`eval_note_pool_window.py`）
+
+只在推理时截短池化窗口，不重新训练。event MA 写成 val / test：
+
+| 窗口上限 | baseline + Note | FPN + Note |
+|---|---|---|
+| 不限制 | **75.3 / 77.7** | **73.6 / 75.1** |
+| 1 s | 75.3 / 77.7 | 73.7 / 75.1 |
+| 0.5 s | 74.7 / 77.1 | 71.9 / 74.2 |
+| 0.2 s | 74.4 / 75.8 | 71.3 / 74.3 |
+| 0.05 s | 73.7 / 73.3 | 67.3 / 68.7 |
+
+- 截得越短越差，DP 掉得最多（test 89.7 → 82.8）。下滑音的音高变化发生在起音之后，整段池化正好能看到。
+- Tech99 的标注中，93.6% 的音符 offset 正好等于下一个音符的 onset，5.9% 和后一个音重叠，0.5% 后面有静音。所以"onset 到下一个 onset"的切法和标注的定义基本一致。
+
+### 4.6 MERTech 后处理对 frame 指标的影响（repro s42 test，`prepost` 字段）
+- 后处理前后对比：frame P 92.0 → 93.3，R 89.7 → 86.8，frame MA 82.4 → 80.9。
+- 降得最多的类：tremolo −6.2，UP −3.5，vibrato −2.6。
+- 原因：后处理只保留"从 onset 开始的连续激活"里的帧。类别激活比 onset 晚、onset 漏检、或者激活中途断开时，这些帧都会被删掉。
+- 我们报告的 frame 指标用的是原始帧预测，不受这一点影响。
+
+---
+
+## 5. 泛化：CCOM-HuQin 零样本迁移（`eval_huqin_zeroshot.py`）
+
+- **数据**：57 段，77.4 分钟，二胡、高胡、板胡、坠胡等拉弦乐器，7 位演奏者。只评估和古筝共有的 vibrato、UP（来自 UPort）、DP（来自 DPort）三类，MA3 为三类的平均。
+- **标签检查**：UPort 段的音高中位数上升 1.7 个半音，DPort 段下降 2.6 个半音，vibrato 段基本不变。
+
+| 模型 | frame MA3 | event MA3 | event MA3（用标注 onset） | segment MA3 |
+|---|---|---|---|---|
+| repro baseline（3 个 seed） | 57.2 ± 1.2 | 28.9 ± 0.7 | 42.1 ± 1.4 | 57.8 ± 3.0 |
+| FPN | **60.6** | 28.6 | 42.9 | 60.8 |
+| U-Net | 58.5 | 20.2 | 38.8 | **61.5** |
+| FPN + Note | 54.6 | 23.5 | 36.2 | 51.5 |
+| baseline + Note | 47.5 | 23.1 | 33.7 | 44.8 |
+
+- vibrato 迁移最好，frame F1 在 71–78。
+- event 指标低，主要因为拉弦连弓没有明显起音：标注里有 13041 个段起点，模型只预测出 6000–6800 个 onset 峰。
+- **NoteHead 在 HuQin 上反而有害**：onset 漏检会让多个音符被合成一段，DP 的 frame F1 从约 55 降到 31.8。推理时关掉融合，可以挽回约一半的损失，另一半来自骨干网络本身。
+- 结论：NoteHead 依赖 onset 切分的质量。
+
+---
+
+## 6. 相关工作对照（写论文时要用到）
+
+- **Li 等，ISMIR 2022**：在音符内对帧概率求和，再取最大的一类（argmax），单标签、不可学习，并替换掉原来的帧预测。和我们的零参数投票等价。
+- **MuQ-LC（arXiv 2611.37483，2026-11 预印本）**：Tech99 test 上 frame MA 88.11 ± 0.26，event MA 81.06 ± 0.24（5 个 seed）。用的是 MuQ 编码器加长上下文，和类别无关的 onset 头，以及基于 onset 前后窗口比较的规则。没有做音符段内池化。
+- **NoteHead 和这些工作的区别**：可学习的池化、多标签、有音符级 loss、门控残差融合。
+
+---
+
+## 7. 待办（按优先级）
+
+1. lrfix 下不带 NoteHead 的 baseline：用来拆开优化器修复和 NoteHead 的贡献。
+2. 主要模型补跑 seed 2026 和 2027：baseline + Note、FPN、FPN + Note。
+3. 可学习 NoteHead 与零参数投票在同一个 checkpoint 上的对比，以及门控固定为 0、各池化成分的消融。
+4. 论文报告口径：per-class 表注明各类事件数，同时给出 event MA-T。
+5. 可选：在 HuQin 上训练和评估，检验同领域切分下 NoteHead 是否有效；或者针对 PN 和 DP 做按类别的片段重采样。

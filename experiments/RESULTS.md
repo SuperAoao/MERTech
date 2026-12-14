@@ -32,8 +32,8 @@
 ### 排队中（12-13 23:43 起）
 按顺序执行，每一项都等前一项结束：
 1. `paper_repro_lrfix/fptunet_L3N1H8_note_s42`（U-Net + NoteHead）：12-14 21:34 完成，结果已写入主表。
-2. MuQ-LC 复现（s42）：12-14 21:36 开始 B0。tmux 会话 `muqlc_repro`，输出在 `runs/guzheng/muqlc_repro/`，计划见 `experiments/muqlc_repro_plan.md`。
-3. HuQin 同域训练：tmux 会话 `huqin_queue`，协议 `huqin_lrfix`，输出在 `runs/huqin/huqin_lrfix/`。
+2. MuQ-LC 复现（s42）：12-14 22:30 完成，结果见 §4.7。tmux 会话 `muqlc_repro`，输出在 `runs/guzheng/muqlc_repro/`，计划见 `experiments/muqlc_repro_plan.md`。
+3. HuQin 同域训练：12-14 22:30 开始。tmux 会话 `huqin_queue`，协议 `huqin_lrfix`，输出在 `runs/huqin/huqin_lrfix/`。
    - 3 个模型依次跑：mertech_baseline → mertech_baseline_note → fpt_L2N1H8（都是 s42）。
    - 10 个类别：Normal、Vibrato、UPort、DPort、Trill（含打音）、DTG（顿弓 + 跳弓）、Tremolo、Pizz、DianG、PaoG。
    - 按曲目划分，同一曲目的各段都在同一侧：train 36 段 48.5 分钟，val 9 段 11.5 分钟，test 12 段 17.4 分钟。
@@ -205,6 +205,22 @@ MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT
 - **FPN 损失最大**：tremolo 从 94.6 降到 74.3，DP 从 83.9 降到 72.3，UP 从 89.8 降到 82.9。
 - **NoteHead 在 baseline/FPN 上几乎不受影响**（U-Net + NoteHead 例外，tremolo 93.5 → 62.5，原因待查）：FPN + NoteHead 的 tremolo 从 92.1 到 91.6，DP 从 87.4 到 87.2。因为 NoteHead 把整个音符的判断广播到包括 onset 那一帧在内的整段，类别激活从 onset 开始就是亮的，而且整段连续。
 - **报告要求**：论文表格必须注明 frame 指标是原始口径还是 PP 口径。和 MERTech 原文主结果比较时用 PP 口径，和 MuQ-LC 或原文没有后处理的那一行比较时用原始口径。
+
+### 4.7 MuQ-LC 复现（arXiv 2611.37483v1，s42，`runs/guzheng/muqlc_repro/`，`eval_s42.json`）
+
+按原文协议：25 Hz 帧，frame MA 取 0.5 阈值，event 用 onset head 加解码器，容差 50 ms，一对一匹配。
+
+| 阶段 | val frame MA / MI | test frame MA / MI | 原文 s42 test frame MA | 原文 3 seed 均值 |
+|---|---|---|---|---|
+| B0（3 s） | 79.08 / 88.66 | 81.48 / 89.52 | ≈82.35 | 82.89 |
+| B1（18 s） | 83.41 / 91.42 | 86.75 / 92.36 | ≈85.89 | 85.80 |
+| B2（18 s 窗，6 s 步长重叠推理） | 82.81 / 91.54 | **88.25 / 92.96** | ≈87.88 | 88.11 |
+
+- **frame 复现成功**：B2 test MA 88.25，比原文 s42 高 0.4。B0→B1→B2 的递增趋势和原文一致。
+- **event 没复现到**：test event MA 75.07、MI 91.69，原文是 81.06 / 92.74。各类 event F1：vibrato 86.1、plucks 96.4、UP 91.3、DP 87.5、glissando **69.1**、tremolo 35.7、PN 59.4。差距主要在 glissando，我们的 MERT 模型这一类都在 95 左右，所以可能是解码器的问题（glissando 时长长，160 ms 窗口和 NMS 的设定可能不合适），有待排查。解码器在 validation 上调过，val event MA 是 81.2。
+- **训练开销**：B0 22 分钟，B1 26 分钟，onset 加解码调参 3 分钟，单张 3090。
+- **和我们的模型比较**：MuQ-LC 的原始 frame MA 是 87.8（把 25 Hz 重复到 75 Hz，按我们的切片算），比 FPN 的 85.1 高 2.7 个点。event MA 75.1 和 baseline + Note 的 77.7、FPN + Note 的 75.1 相当；PN 59.4 比我们所有模型都高。
+- **按我们口径算的 PP 和 extract_notes event 没有意义**：PP frame 46.8、event 20.1。原因是 MuQ-LC 的 onset head 输出的是 25 Hz 的高斯软目标，峰值通常低于 extract_notes 的 0.5 阈值，重复到 75 Hz 后也不是单帧峰。和 MuQ-LC 比较时，应当用原始 frame 和它自己的解码器给出的 event。
 
 ---
 

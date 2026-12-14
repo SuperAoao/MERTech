@@ -31,8 +31,8 @@
 
 ### 排队中（12-13 23:43 起）
 按顺序执行，每一项都等前一项结束：
-1. `paper_repro_lrfix/fptunet_L3N1H8_note_s42`（U-Net + NoteHead），正在训练。
-2. MuQ-LC 复现（s42）：tmux 会话 `muqlc_repro`，输出在 `runs/guzheng/muqlc_repro/`，计划见 `experiments/muqlc_repro_plan.md`。
+1. `paper_repro_lrfix/fptunet_L3N1H8_note_s42`（U-Net + NoteHead）：12-14 21:34 完成，结果已写入主表。
+2. MuQ-LC 复现（s42）：12-14 21:36 开始 B0。tmux 会话 `muqlc_repro`，输出在 `runs/guzheng/muqlc_repro/`，计划见 `experiments/muqlc_repro_plan.md`。
 3. HuQin 同域训练：tmux 会话 `huqin_queue`，协议 `huqin_lrfix`，输出在 `runs/huqin/huqin_lrfix/`。
    - 3 个模型依次跑：mertech_baseline → mertech_baseline_note → fpt_L2N1H8（都是 s42）。
    - 10 个类别：Normal、Vibrato、UPort、DPort、Trill（含打音）、DTG（顿弓 + 跳弓）、Tremolo、Pizz、DianG、PaoG。
@@ -67,7 +67,7 @@
 | lrfix | FPN（L2N1H8） s42 | 930 | **91.9** | **85.1** | 89.9 | 78.4 | 91.7 | 75.5 | 81.1 |
 | lrfix | FPN + NoteHead s42 | 1605 | 91.6 | 84.0 | **90.8** | **82.4** | **92.7** | 75.1 | 83.2 |
 | lrfix | U-Net（L3N1H8） s42 | 415 | 91.6 | 83.8 | 89.2 | 77.8 | 90.7 | 70.5 | 78.1 |
-| lrfix | U-Net + NoteHead s42 | — | 训练中 | | | | | | |
+| lrfix | U-Net + NoteHead s42 | 1050 | 90.9 | 80.7 | 89.7 | 74.1 | 92.2 | 72.4 | 78.4 |
 
 MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT+Pitch+Onset 行，"PP"两列和 event 两列取自原文的 MERTech 主结果行。
 
@@ -84,6 +84,7 @@ MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT
 | FPN | 79.9 | 95.1 | 82.9 | 72.3 | 94.1 | 74.3 | 50.4 |
 | FPN + Note | 82.7 | 95.2 | 84.8 | 87.2 | 96.5 | 91.6 | 38.5 |
 | U-Net | 79.8 | 94.6 | 79.4 | 78.8 | 96.7 | 82.8 | 32.3 |
+| U-Net + Note | 80.7 | 95.2 | 85.2 | 85.0 | 93.9 | 62.5 | 16.1 |
 
 **各类别 event F1（test）**
 
@@ -96,6 +97,7 @@ MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT
 | FPN | 80.9 | 95.8 | 86.4 | 76.9 | 94.9 | 41.7 | 51.7 |
 | FPN + Note | 82.8 | 96.5 | 88.5 | **89.7** | 97.0 | 26.1 | 44.9 |
 | U-Net | 81.0 | 95.2 | 82.2 | 76.9 | 94.9 | 25.0 | 38.6 |
+| U-Net + Note | 82.0 | 96.4 | 89.9 | 85.7 | 94.9 | 36.4 | 21.7 |
 
 **validation best（选 checkpoint 时的分数）**
 
@@ -106,6 +108,7 @@ MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT
 | FPN | 91.2 | 82.0 | 91.3 | 71.2 |
 | FPN + Note | 90.9 | 81.3 | 92.5 | 73.6 |
 | U-Net | 92.3 | 84.2 | 90.5 | 69.3 |
+| U-Net + Note | 92.2 | 84.3 | 93.0 | 73.5 |
 
 **目前的结论**（lrfix 下都只有 seed 42 一个 seed）
 - **NoteHead 对 DP 的提升最稳定**：在 baseline 和 FPN 上都从约 77 升到 89.7，event MA-T 提高 2–3 个点。
@@ -113,6 +116,7 @@ MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT
 - **NoteHead 让帧输出和事件输出保持一致**：两个带 NoteHead 的模型经过 PP 后只掉 1.2–1.6 个点，PP 口径下的 frame MA 是目前最高的两个（82.1 和 82.4）。
 - **FPN 加 NoteHead 没有叠加出更好的 event MA**：拖后腿的是 tremolo 和 PN，这两类样本很少，波动大。
 - **U-Net 不如 FPN**：event MA 低 5 个点，best epoch 也很早（第 415 个）。
+- **U-Net + NoteHead 没有带来 baseline/FPN 上那样的收益**：event MI 92.2 和 DP 85.7 有提升，但 event MA 72.4 被 tremolo（36.4）和 PN（21.7，三个 NoteHead 模型里最低）拉低；PP 口径 frame MA 只有 74.1，掉了 6.6 个点，主要是 tremolo 从 93.5 掉到 62.5。validation 上它的 frame MA 84.3、event MI 93.0 都是最高之一，说明是 test 上 tremolo/PN 这两个小类的问题。
 - **NoteHead 的门控**：在训练中从 0 涨到 0.40–0.63，说明音符头确实被使用了。
 - **还缺什么**：lrfix 下不带 NoteHead 的 baseline（用来拆开优化器修复和 NoteHead 各自的作用），以及多个 seed。
 
@@ -193,12 +197,13 @@ MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT
 | U-Net | 83.8 → 77.8 | −6.0 | 90.0 → 84.7 | 92.8 → 94.1 |
 | baseline + Note | 83.3 → 82.1 | −1.2 | 89.8 → 88.9 | 91.9 → 92.6 |
 | FPN + Note | 84.0 → 82.4 | −1.6 | 89.9 → 88.0 | 92.9 → 93.9 |
+| U-Net + Note | 80.7 → 74.1 | **−6.6** | 89.1 → 86.4 | 92.3 → 93.2 |
 
 表中 P 和 R 的"原始"值取自 `prepost.before`，它是用 mir_eval 在所有片段拼接后的结果上算的，和主表的原始 frame 有 0.2–0.3 的差别。
 
 - **原因**：后处理只保留"从 onset 那一帧开始的连续类别激活"里的帧。类别激活比 onset 晚亮、onset 漏检、或者激活中途断开时，这些帧都会被删掉。所以 recall 下降，precision 略升。
 - **FPN 损失最大**：tremolo 从 94.6 降到 74.3，DP 从 83.9 降到 72.3，UP 从 89.8 降到 82.9。
-- **NoteHead 几乎不受影响**：FPN + NoteHead 的 tremolo 从 92.1 到 91.6，DP 从 87.4 到 87.2。因为 NoteHead 把整个音符的判断广播到包括 onset 那一帧在内的整段，类别激活从 onset 开始就是亮的，而且整段连续。
+- **NoteHead 在 baseline/FPN 上几乎不受影响**（U-Net + NoteHead 例外，tremolo 93.5 → 62.5，原因待查）：FPN + NoteHead 的 tremolo 从 92.1 到 91.6，DP 从 87.4 到 87.2。因为 NoteHead 把整个音符的判断广播到包括 onset 那一帧在内的整段，类别激活从 onset 开始就是亮的，而且整段连续。
 - **报告要求**：论文表格必须注明 frame 指标是原始口径还是 PP 口径。和 MERTech 原文主结果比较时用 PP 口径，和 MuQ-LC 或原文没有后处理的那一行比较时用原始口径。
 
 ---

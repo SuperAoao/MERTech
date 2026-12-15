@@ -33,7 +33,7 @@
 按顺序执行，每一项都等前一项结束：
 1. `paper_repro_lrfix/fptunet_L3N1H8_note_s42`（U-Net + NoteHead）：12-14 21:34 完成，结果已写入主表。
 2. MuQ-LC 复现（s42）：12-14 22:30 完成，结果见 §4.7。tmux 会话 `muqlc_repro`，输出在 `runs/guzheng/muqlc_repro/`，计划见 `experiments/muqlc_repro_plan.md`。
-3. HuQin 同域训练：12-14 22:30 开始，baseline 已完成（12-15 11:41），结果见 §5.1。tmux 会话 `huqin_queue`，协议 `huqin_lrfix`，输出在 `runs/huqin/huqin_lrfix/`。
+3. HuQin 同域训练：12-14 22:30 开始，baseline 和 baseline + NoteHead 已完成，结果见 §5.1；FPN 预计 12-16 15:00 前后完成。tmux 会话 `huqin_queue`，协议 `huqin_lrfix`，输出在 `runs/huqin/huqin_lrfix/`。
    - 3 个模型依次跑：mertech_baseline → mertech_baseline_note → fpt_L2N1H8（都是 s42）。
    - 10 个类别：Normal、Vibrato、UPort、DPort、Trill（含打音）、DTG（顿弓 + 跳弓）、Tremolo、Pizz、DianG、PaoG。
    - 按曲目划分，同一曲目的各段都在同一侧：train 36 段 48.5 分钟，val 9 段 11.5 分钟，test 12 段 17.4 分钟。
@@ -251,14 +251,16 @@ MA7 只算 test 中事件数 ≥ 10 的 7 类：Normal、Vibrato、UPort、DPort
 | 模型 | best epoch | frame MI / MA10 / MA7（原始） | frame MI / MA10 / MA7（PP） | event MI / MA10 / MA7 | onset 峰 F1 |
 |---|---|---|---|---|---|
 | mertech_baseline | 295 | 86.7 / 60.2 / 78.7 | 66.6 / 43.7 / 57.7 | 61.4 / 33.2 / 47.5 | 89.2 |
-| baseline + NoteHead | | 训练中 | | | |
-| FPN（L2N1H8） | | 排队中 | | | |
+| baseline + NoteHead | 285 | 87.0 / 61.3 / 80.1 | **79.4 / 54.9 / 71.2** | **72.5 / 45.3 / 60.6** | 89.4 |
+| FPN（L2N1H8） | | 训练中（12-16 01:27 开始） | | | |
 
 baseline 各类 frame / event F1：Normal 88.7 / 68.7、Vibrato 92.4 / 59.1、UPort 69.7 / 44.3、DPort 79.0 / 42.1、Trill 84.7 / 51.7、DTG 57.0 / 51.2、Tremolo 79.3 / 15.4、Pizz 0 / 0、DianG 51.4 / 0、PaoG 0 / 0。
 
 - **帧分类可以，事件很差**：onset 峰 F1 有 89.2，但 event MI 只有 61.4。PP 后 recall 从约 87 掉到 52.8，说明类别激活经常不是从 onset 那一帧开始连续亮起。拉弦乐器连弓换音时，同一技法会跨好几个音符，帧分类本身对，按音符切开后就错。这正是 NoteHead 想解决的问题，等 baseline + NoteHead 的结果来验证。
 - **checkpoint 选择偏向早期**：按 validation frame F1 选出第 295 个 epoch（val frame MA 57.5、event MA 32.2），但 val event MA 一直在涨，到 2000 个 epoch 时是 41.9。如果按 event 指标选，test event 可能会高不少。
-- **耗时**：每个 run 约 13 小时。
+- **NoteHead 在 HuQin 上收益很大**：onset 峰 F1 两者几乎一样（89.2 / 89.4），但 event MI 从 61.4 升到 72.5，event MA7 从 47.5 升到 60.6（+13.1），PP frame MI 从 66.6 升到 79.4，PP 后的 recall 从 52.8 升到 71.7。各类 event F1 涨幅：Vibrato +16.1、UPort +18.3、DPort +21.2、Trill +23.6、DianG 0 → 28.6；Tremolo 没变（15.8）。原始 frame 基本持平（MA7 78.7 → 80.1）。这印证了上面的判断：baseline 的帧分类没问题，错在按音符切开时，NoteHead 把整个音符的判断广播到整段，正好解决这一点。比 Tech99 上的提升（event MA-T +2.6）大得多，可以作为论文里 NoteHead 的主要证据之一。
+- **NoteHead 的 checkpoint 选择问题小一些**：val event MA 在第 500 个 epoch 前后达到约 47.5，之后稳定在 45 左右，不像 baseline 那样一直上涨。
+- **耗时**：每个 run 约 13–14 小时。
 
 ## 6. 相关工作对照（写论文时要用到）
 

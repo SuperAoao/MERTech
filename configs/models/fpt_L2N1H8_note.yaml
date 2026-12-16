@@ -29,3 +29,6 @@ model:
   note_head_broadcast: segment
   note_head_train_segments: gt
   note_head_loss_weight: 1.0
+  note_head_pitch: false
+  note_head_ctx: false
+  note_head_decision: add

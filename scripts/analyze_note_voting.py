@@ -32,7 +32,8 @@ sys.path.insert(0, str(ROOT / "function"))
 
 from analyze_boundary_errors import predict  # noqa: E402
 from experiment_config import find_best_checkpoint  # noqa: E402
-from metrics_ipt import IPT_NAMES, evaluate_ipt_chunks  # noqa: E402
+import metrics_ipt  # noqa: E402
+from metrics_ipt import evaluate_ipt_chunks  # noqa: E402
 
 ONSET_SPAN = 4
 
@@ -65,14 +66,19 @@ def vote(p: np.ndarray, starts: np.ndarray, mode: str, frame_th: float) -> np.nd
     return out
 
 
+HUQIN_MA7 = ["Normal", "Vibrato", "UPort", "DPort", "Trill", "DTG", "Tremolo"]  # >= 10 test events
+
+
 def summarize(res):
+    """Frame and event MI/MA plus a sub-MA (Tech99: MA-T without tremolo; HuQin: MA7) and per-class F1."""
+    names = list(metrics_ipt.IPT_NAMES)
     f, e = res["frame"], res["event"]
-    pn = IPT_NAMES.index("PN")
+    fpc, epc = [float(x) for x in f["per_class_f1"]], [float(x) for x in e["per_class_f1"]]
+    sub = [names.index(c) for c in (HUQIN_MA7 if "Normal" in names else [n for n in names if n != "tremolo"])]
     return {
-        "frame_mi": f["micro_f1"], "frame_ma": f["macro_f1"],
-        "event_mi": e["micro_f1"], "event_ma": e["macro_f1"],
-        "pn_frame": f["per_class_f1"][pn], "pn_event": e["per_class_f1"][pn],
-        "event_per_class": list(e["per_class_f1"]),
+        "frame_mi": f["micro_f1"], "frame_ma": f["macro_f1"], "frame_sub": float(np.mean([fpc[i] for i in sub])),
+        "event_mi": e["micro_f1"], "event_ma": e["macro_f1"], "event_sub": float(np.mean([epc[i] for i in sub])),
+        "frame_per_class": fpc, "event_per_class": epc, "classes": names,
     }
 
 
@@ -82,13 +88,14 @@ def main():
     ap.add_argument("--split", default="validation")
     ap.add_argument("--onset-th", type=float, default=0.5)
     ap.add_argument("--frame-th", type=float, default=0.5)
+    ap.add_argument("--checkpoint", default=None, help="checkpoint file name inside each run (default: best_e_*)")
     ap.add_argument("--out", default=str(ROOT / "experiments" / "analysis" / "note_voting.json"))
     args = ap.parse_args()
 
     all_res = {}
     for run in args.run:
         rd = Path(run).resolve()
-        ck = Path(find_best_checkpoint(str(rd)))
+        ck = (rd / args.checkpoint) if args.checkpoint else Path(find_best_checkpoint(str(rd)))
         P, T, PO, TO = predict(rd, ck, args.split)
         name = rd.relative_to(ROOT / "runs").as_posix()
         rows = {}
@@ -104,10 +111,14 @@ def main():
             rows[variant] = summarize(r)
         all_res[f"{name}::{ck.name}"] = rows
         print(f"\n=== {name}  {ck.name}  ({args.split})")
-        print(f"{'variant':14s} {'fMI':>6s} {'fMA':>6s} {'eMI':>6s} {'eMA':>6s} {'PN_f':>6s} {'PN_e':>6s}   event per class " + " ".join(n[:5] for n in IPT_NAMES))
+        names = list(metrics_ipt.IPT_NAMES)
+        print(f"{'variant':14s} {'fMI':>6s} {'fMA':>6s} {'fSUB':>6s} {'eMI':>6s} {'eMA':>6s} {'eSUB':>6s}   (SUB = MA7 / MA-T)")
         for v, s in rows.items():
-            print(f"{v:14s} " + " ".join(f"{s[k]*100:6.2f}" for k in ["frame_mi", "frame_ma", "event_mi", "event_ma", "pn_frame", "pn_event"])
-                  + "   " + " ".join(f"{x*100:5.1f}" for x in s["event_per_class"]))
+            print(f"{v:14s} " + " ".join(f"{s[k]*100:6.2f}" for k in ["frame_mi", "frame_ma", "frame_sub", "event_mi", "event_ma", "event_sub"]))
+        for key, lab in (("frame_per_class", "frame F1"), ("event_per_class", "event F1")):
+            print(f"\n  per-class {lab}: " + " ".join(f"{n[:7]:>7s}" for n in names))
+            for v, s in rows.items():
+                print(f"  {v:14s}        " + " ".join(f"{x*100:7.1f}" for x in s[key]))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(all_res, indent=2))

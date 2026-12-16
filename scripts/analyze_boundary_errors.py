@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "function"))
 
 from experiment_config import (  # noqa: E402
+    _is_huqin_dataset,
     apply_experiment_config,
     find_best_checkpoint,
     load_sslnet_state_dict,
@@ -75,8 +76,12 @@ def predict(run_dir: Path, ckpt: Path, split: str):
     ).to(config_mod.device)
     load_sslnet_state_dict(model, ckpt)
     model.eval()
-    root = config_mod.dataset_dir()
-    X, Y, _, Y_o, _, _ = load(str(Path(root) / "data"), str(Path(root) / "labels"), [split], None, None)
+    if _is_huqin_dataset(config_mod.DATASET):
+        from load_data_huqin import load_huqin_split
+        X, Y, _, Y_o = load_huqin_split(split, config_mod.SPLIT_FILE, pad_chunks=False)
+    else:
+        root = config_mod.dataset_dir()
+        X, Y, _, Y_o, _, _ = load(str(Path(root) / "data"), str(Path(root) / "labels"), [split], None, None)
     proc = Wav2Vec2FeatureExtractor.from_pretrained(config_mod.URL, trust_remote_code=True)
     preds, tars, pon, ton = [], [], [], []
     with torch.no_grad():

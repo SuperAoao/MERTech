@@ -232,7 +232,10 @@ def run_row_metrics(r):
         fMI=m_get(t, "ipt_default", "frame", "micro_f1"), fMA=m_get(t, "ipt_default", "frame", "macro_f1"),
         pMI=pMI, pMA=pMA,
         eMI=m_get(t, "ipt_default", "event", "micro_f1"), eMA=m_get(t, "ipt_default", "event", "macro_f1"),
-        onset=m_get(t, "onset", "peak", "f1"), ev_pc=ev_pc, fr_pc=fr_pc, pp_pc=pp_pc)
+        onset=m_get(t, "onset", "peak", "f1"), ev_pc=ev_pc, fr_pc=fr_pc, pp_pc=pp_pc,
+        fP=m_get(t, "prepost", "before", "frame_precision"), fR=m_get(t, "prepost", "before", "frame_recall"),
+        pP=m_get(t, "prepost", "after", "frame_precision"), pR=m_get(t, "prepost", "after", "frame_recall"),
+        eP=m_get(t, "prepost", "after", "note_precision"), eR=m_get(t, "prepost", "after", "note_recall"))
     if r["dataset"] == "guzheng":
         row["eMAT"] = mean([ev_pc.get(c) for c in TECH99_CLASSES if c != "tremolo"])
     else:
@@ -282,7 +285,7 @@ def spark(points, keys, w=420, h=120):
     return "".join(parts) + '<div class="legend">%s</div>' % legend
 
 
-def table(headers, rows, best_cols=(), classes=None):
+def table(headers, rows, best_cols=(), classes=None, groups=None):
     """rows: list of lists of (display, sortvalue) or str. Highlights max of best_cols."""
     best = {}
     cells = [r["cells"] if isinstance(r, dict) else r for r in rows]
@@ -290,7 +293,11 @@ def table(headers, rows, best_cols=(), classes=None):
         vals = [r[c][1] for r in cells if c < len(r) and isinstance(r[c], tuple) and r[c][1] is not None]
         if vals:
             best[c] = max(vals)
-    out = ['<div class="tw"><table%s><thead><tr>' % (' class="%s"' % classes if classes else "")]
+    out = ['<div class="tw"><table%s><thead>' % (' class="%s"' % classes if classes else "")]
+    if groups:
+        out.append('<tr class="grp">%s</tr>' % "".join(
+            '<th colspan="%d"%s>%s</th>' % (n, ' class="g"' if lab else "", esc(lab)) for lab, n in groups))
+    out.append("<tr>")
     out += ["<th>%s</th>" % h for h in headers]
     out.append("</tr></thead><tbody>")
     for r in rows:
@@ -424,59 +431,111 @@ def render_live(runs, muqlc, gpus, sessions, events):
     return "".join(out)
 
 
+HUQIN_CLASSES = ["Normal", "Vibrato", "UPort", "DPort", "Trill", "DTG", "Tremolo", "Pizz", "DianG", "PaoG"]
+
+
+def ident_cells(r):
+    return [esc(r["protocol"]), "<code>%s</code>" % esc(r["model"]), esc(r["seed"]), status_badge(r),
+            esc(r["best_epoch"] or "—")]
+
+
+IDENT_HEAD = ["协议", "模型", "seed", "状态", "best ep"]
+
+
+def render_dataset(title, anchor, rs, classes, sub_label, sub_classes, note, extra_rows=None, onset_col=False):
+    """Overview (frame raw / frame PP / event: MI, MA, sub-MA, P, R) + three per-class F1 tables.
+
+    extra_rows: dict kind -> list of row dicts for overview/fr/pp/ev (reference rows, MuQ-LC)."""
+    extra_rows = extra_rows or {}
+    sub = lambda pc: mean([pc.get(c) for c in sub_classes]) if pc else None
+
+    def ov_cells(r):
+        m = run_row_metrics(r)
+        cells = ident_cells(r)
+        for k in ("f", "p", "e"):
+            pc = {"f": m["fr_pc"], "p": m["pp_pc"], "e": m["ev_pc"]}[k]
+            cells += [N(m[k + "MI"]), N(m[k + "MA"]), N(sub(pc)), N(m[k + "P"]), N(m[k + "R"])]
+        if onset_col:
+            cells.append(N(m["onset"]))
+        return cells
+
+    grp = [("", 5), ("Frame F1（原始，0.5 阈值）", 5), ("Frame F1（PP，MERTech 原文口径）", 5),
+           ("Event F1（onset ±50 ms）", 5)] + ([("Onset", 1)] if onset_col else [])
+    sub_h = ["MI", "MA", sub_label, "P", "R"]
+    head = IDENT_HEAD + sub_h * 3 + (["峰 F1"] if onset_col else [])
+    ov_rows = list(extra_rows.get("ov", [])) + with_means(rs, ov_cells)
+    out = ['<section><h2>%s</h2>%s<h3 id="%s-ov">总览（test）</h3>%s' % (
+        esc(title), note, anchor, table(head, ov_rows, range(5, len(head)), groups=grp))]
+
+    for kind, label, key, keyMI, keyMA in (
+            ("fr", "各类 Frame F1（原始）", "fr_pc", "fMI", "fMA"),
+            ("pp", "各类 Frame F1（PP）", "pp_pc", "pMI", "pMA"),
+            ("ev", "各类 Event F1", "ev_pc", "eMI", "eMA")):
+        def pc_cells(r, key=key, keyMI=keyMI, keyMA=keyMA):
+            m = run_row_metrics(r)
+            pc = m[key]
+            return ident_cells(r) + [N(m[keyMI]), N(m[keyMA]), N(sub(pc))] + [N(pc.get(c)) for c in classes]
+        h = IDENT_HEAD + ["MI", "MA", sub_label] + classes
+        rows = list(extra_rows.get(kind, [])) + with_means(rs, pc_cells)
+        out.append('<h3>%s（test）</h3>%s' % (label, table(h, rows, range(5, len(h)))))
+    out.append("</section>")
+    return "".join(out)
+
+
+def ext_row(name, seed, vals, ncols):
+    """A highlighted non-run row: vals is a list of (display, value) aligned after the ident columns."""
+    cells = [esc(name[0]), "<code>%s</code>" % esc(name[1]), esc(seed), "", ""] + vals
+    cells += [("", None)] * (ncols - len(cells))
+    return {"cls": "ext", "cells": cells}
+
+
 def render_tech99(runs, muqlc):
     rs = [r for r in runs if r["dataset"] == "guzheng"]
-    head = ["协议", "模型", "seed", "状态", "best ep", "frame MI", "frame MA", "PP MI", "PP MA",
-            "event MI", "event MA", "MA-T"] + TECH99_CLASSES
-    rows = [{"cls": "ref", "cells": ["—", "<i>MERTech 原文</i>", "", "", "", ("91.4", None), ("84.5", None),
-                                     ("90.0", None), ("80.4", None), ("91.6", None), ("76.1", None), ("—", None)]
-             + [("", None)] * len(TECH99_CLASSES)}]
-    def cells(r):
-        m = run_row_metrics(r)
-        return [esc(r["protocol"]), "<code>%s</code>" % esc(r["model"]), esc(r["seed"]), status_badge(r),
-                esc(r["best_epoch"] or "—"), N(m["fMI"]), N(m["fMA"]), N(m["pMI"]), N(m["pMA"]),
-                N(m["eMI"]), N(m["eMA"]), N(m["eMAT"])] + [N(m["ev_pc"].get(c)) for c in TECH99_CLASSES]
-    rows += with_means(rs, cells)
+    sub_cls = [c for c in TECH99_CLASSES if c != "tremolo"]
+    ref = {"cls": "ref", "cells": ["—", "<i>MERTech 原文</i>", "", "", "",
+                                   ("91.4", None), ("84.5", None), ("—", None), ("", None), ("", None),
+                                   ("90.0", None), ("80.4", None), ("—", None), ("", None), ("", None),
+                                   ("91.6", None), ("76.1", None), ("—", None), ("", None), ("", None)]}
+    extra = {"ov": [ref], "fr": [], "pp": [], "ev": []}
     for mq in muqlc:
         for seed, ev in mq["evals"].items():
             if not ev:
                 continue
             ours = (ev.get("ours_protocol_B2") or {}).get("test", {}).get("frame_raw", {})
+            fpc = dict(zip(TECH99_CLASSES, ours.get("per_class_f1") or []))
             evt = (ev.get("events") or {}).get("test", {})
-            pc = evt.get("per_class_f1", {})
-            rows.append({"cls": "ext", "cells": [
-                esc(mq["name"]), "<code>MuQ-LC B2</code>", esc(seed), '<span class="b ok">完成</span>', "",
-                N(ours.get("micro_f1")), N(ours.get("macro_f1")), ("n/a", None), ("n/a", None),
-                N(evt.get("micro_f1")), N(evt.get("macro_f1")),
-                N(mean([pc.get(c) for c in TECH99_CLASSES if c != "tremolo"]))]
-                + [N(pc.get(c)) for c in TECH99_CLASSES]})
-    best_cols = list(range(5, len(head)))
-    note = ('<p class="note">test 集。frame 为原始口径（75 Hz，0.5 阈值）；PP = MERTech 原文口径（onset+帧渲染回帧后再算）。'
-            'event 为 onset±50 ms。MA-T = 去掉 tremolo 的 6 类 event MA。右侧为各类 event F1。'
-            'MuQ-LC 一行：frame 为 25 Hz 输出重复到 75 Hz 后按我们切片算的原始口径，event 来自它自己的解码器，PP 不适用。'
-            '粗体为该列最高（原文行不参与）。</p>')
-    return '<section><h2>Guzheng_Tech99</h2>%s%s</section>' % (note, table(head, rows, best_cols))
+            epc = evt.get("per_class_f1", {})
+            na = ("n/a", None)
+            nm = (mq["name"], "MuQ-LC B2")
+            extra["ov"].append(ext_row(nm, seed, [
+                N(ours.get("micro_f1")), N(ours.get("macro_f1")), N(mean([fpc.get(c) for c in sub_cls])), na, na,
+                na, na, na, na, na,
+                N(evt.get("micro_f1")), N(evt.get("macro_f1")), N(mean([epc.get(c) for c in sub_cls])), na, na], 20))
+            extra["fr"].append(ext_row(nm, seed, [N(ours.get("micro_f1")), N(ours.get("macro_f1")),
+                                                  N(mean([fpc.get(c) for c in sub_cls]))]
+                                       + [N(fpc.get(c)) for c in TECH99_CLASSES], 8 + len(TECH99_CLASSES)))
+            extra["ev"].append(ext_row(nm, seed, [N(evt.get("micro_f1")), N(evt.get("macro_f1")),
+                                                  N(mean([epc.get(c) for c in sub_cls]))]
+                                       + [N(epc.get(c)) for c in TECH99_CLASSES], 8 + len(TECH99_CLASSES)))
+    note = ('<p class="note">test 集。<b>Frame（原始）</b>：75 Hz 帧、0.5 阈值，直接用帧输出算。'
+            '<b>Frame（PP）</b>：MERTech 原文口径，先用 onset+帧输出解出音符，再渲染回帧后算。'
+            '<b>Event</b>：音符级，onset ±50 ms 且类别一致才算对。'
+            'MA-T = 去掉 tremolo 的 6 类 macro F1。原始 frame 的 P/R 取自 prepost.before（拼接全部片段后用 mir_eval 算），'
+            '和 MI 有 0.2–0.3 的差别。'
+            'MuQ-LC 行：frame 为 25 Hz 输出重复到 75 Hz 后按我们切片算的原始口径，event 来自它自己的解码器，PP 和 P/R 不适用。'
+            '同一模型有多个 seed 时自动加“均值 ± std”行。粗体为该列最高（原文行不参与）。</p>')
+    return render_dataset("Guzheng_Tech99", "t99", rs, TECH99_CLASSES, "MA-T", sub_cls, note, extra)
 
 
 def render_huqin(runs):
     rs = [r for r in runs if r["dataset"] == "huqin"]
     if not rs:
         return ""
-    classes = ["Normal", "Vibrato", "UPort", "DPort", "Trill", "DTG", "Tremolo", "Pizz", "DianG", "PaoG"]
-    head = ["协议", "模型", "seed", "状态", "best ep", "frame MI", "frame MA10", "frame MA7", "PP MI", "PP MA7",
-            "event MI", "event MA10", "event MA7", "onset 峰 F1"] + classes
-    rows = []
-    def cells(r):
-        m = run_row_metrics(r)
-        return [esc(r["protocol"]), "<code>%s</code>" % esc(r["model"]), esc(r["seed"]), status_badge(r),
-                esc(r["best_epoch"] or "—"), N(m["fMI"]), N(m["fMA"]), N(m["fMA7"]), N(m["pMI"]),
-                N(m["pMA7"]), N(m["eMI"]), N(m["eMA"]), N(m["eMA7"]), N(m["onset"])] \
-            + [N(m["ev_pc"].get(c)) for c in classes]
-    rows += with_means(rs, cells)
-    note = ('<p class="note">test 集，按曲目划分（train 36 段 / val 9 / test 12）。MA7 只算 test 中事件数 ≥ 10 的 7 类'
-            '（Normal、Vibrato、UPort、DPort、Trill、DTG、Tremolo）；Pizz、DianG 样本太少，PaoG 在 test 中没有。'
-            '右侧为各类 event F1。</p>')
-    return '<section><h2>CCOM-HuQin（同域训练）</h2>%s%s</section>' % (note, table(head, rows, range(5, len(head))))
+    note = ('<p class="note">test 集，按曲目划分（train 36 段 / val 9 / test 12）。口径同 Tech99。'
+            '<b>MA10</b> = 全部 10 类；<b>MA7</b> 只算 test 中事件数 ≥ 10 的 7 类'
+            '（Normal、Vibrato、UPort、DPort、Trill、DTG、Tremolo）；Pizz、DianG 样本太少，PaoG 在 test 中没有。</p>')
+    return render_dataset("CCOM-HuQin（同域训练）", "hq", rs, HUQIN_CLASSES, "MA7", HUQIN_MA7, note,
+                          onset_col=True).replace("<th>MA</th>", "<th>MA10</th>")
 
 
 def render_muqlc(muqlc):
@@ -486,27 +545,78 @@ def render_muqlc(muqlc):
         for seed, ev in mq["evals"].items():
             if not ev:
                 continue
-            rows = []
+            rows, pcrows = [], []
             for st in ("B0", "B1", "B2"):
                 if st not in ev:
                     continue
+                for sp, spn in (("validation", "val"), ("test", "test")):
+                    d = ev[st].get(sp, {})
+                    pc = d.get("per_class_f1", {})
+                    pcrows.append(["%s · %s" % (st, spn), N(d.get("micro_f1")), N(d.get("macro_f1"))]
+                                  + [N(pc.get(c)) for c in TECH99_CLASSES])
                 v, t = ev[st].get("validation", {}), ev[st].get("test", {})
-                rows.append([st, N(v.get("macro_f1")), N(v.get("micro_f1")), N(t.get("macro_f1")),
-                             N(t.get("micro_f1")), paper[st][0], paper[st][1]])
-            evt = (ev.get("events") or {})
+                rows.append([st, N(v.get("micro_f1")), N(v.get("macro_f1")), N(t.get("micro_f1")),
+                             N(t.get("macro_f1")), paper[st][0], paper[st][1]])
+            evt = ev.get("events") or {}
             rows.append({"cls": "ext", "cells": [
-                "event（onset head + 解码）", N(evt.get("validation", {}).get("macro_f1")),
-                N(evt.get("validation", {}).get("micro_f1")), N(evt.get("test", {}).get("macro_f1")),
-                N(evt.get("test", {}).get("micro_f1")), "—", "81.06 / 92.74（MA/MI）"]})
+                "Event（onset head + 解码）", N(evt.get("validation", {}).get("micro_f1")),
+                N(evt.get("validation", {}).get("macro_f1")), N(evt.get("test", {}).get("micro_f1")),
+                N(evt.get("test", {}).get("macro_f1")), "—", "MI 92.74 / MA 81.06"]})
+            evrows = []
+            for sp, spn in (("validation", "val"), ("test", "test")):
+                d = evt.get(sp, {})
+                pc, nr, ne = d.get("per_class_f1", {}), d.get("n_ref", {}), d.get("n_est", {})
+                evrows.append(["Event F1 · %s" % spn, N(d.get("micro_f1")), N(d.get("macro_f1"))]
+                              + [N(pc.get(c)) for c in TECH99_CLASSES])
+                evrows.append({"cls": "ref", "cells": ["检出 / 标注数 · %s" % spn, "", ""]
+                               + ["%s / %s" % (ne.get(c, "—"), nr.get(c, "—")) for c in TECH99_CLASSES]})
             stages = " · ".join("%s %s（%s）" % (esc(s["dir"]), esc(s.get("state")), fmt_dur(s.get("elapsed_s")))
                                 for s in mq["stages"])
-            out.append("<h3>%s · s%s</h3><p class=\"note\">%s</p>%s" % (
-                esc(mq["name"]), esc(seed), stages,
-                table(["阶段", "val MA", "val MI", "test MA", "test MI", "原文 s42 test MA", "原文 3 seed 均值 MA"],
-                      rows)))
+            dec = evt.get("decoder") or {}
+            out.append(
+                "<h3>%s · s%s</h3><p class=\"note\">%s。解码参数（validation 上调）：θ=%s，NMS %s ms，d+ %s ms，"
+                "d− %s ms，η=%s</p>%s<h4>各类 Frame F1（原文口径，25 Hz）</h4>%s<h4>各类 Event F1</h4>%s" % (
+                    esc(mq["name"]), esc(seed), stages, dec.get("theta"), dec.get("nms_ms"), dec.get("dplus_ms"),
+                    dec.get("dminus_ms"), esc(dec.get("eta")),
+                    table(["阶段", "val MI", "val MA", "test MI", "test MA", "原文 s42 test MA",
+                           "原文 3 seed 均值"], rows),
+                    table(["阶段 · 划分", "MI", "MA"] + TECH99_CLASSES, pcrows, range(1, 3 + len(TECH99_CLASSES))),
+                    table(["", "MI", "MA"] + TECH99_CLASSES, evrows)))
     if not out:
         return ""
     return ('<section><h2>MuQ-LC 复现（原文协议：25 Hz frame，0.5 阈值）</h2>%s</section>' % "".join(out))
+
+
+def render_voting():
+    """Zero-parameter note voting (scripts/analyze_note_voting.py outputs in experiments/analysis/)."""
+    files = sorted(glob.glob(os.path.join(ROOT, "experiments", "analysis", "note_voting_*test*.json")))
+    blocks = []
+    variants = [("none", "不投票"), ("onset_only", "onset_only 投票"), ("seg_all", "seg_all 投票"),
+                ("onset_only_gt", "onset_only（标注 onset，oracle）")]
+    for f in files:
+        d = load_json(f) or {}
+        rows = []
+        for run, res in d.items():
+            name = run.split("::")[0]
+            for v, lab in variants:
+                x = res.get(v)
+                if not x or "frame_sub" not in x:
+                    continue
+                cls = x.get("classes") or []
+                rows.append({"cls": "" if v != "none" else "ref2", "cells": [
+                    "<code>%s</code>" % esc(name), esc(lab), N(x["frame_mi"]), N(x["frame_ma"]), N(x["frame_sub"]),
+                    N(x["event_mi"]), N(x["event_ma"]), N(x["event_sub"])]
+                    + ["%s" % pct(e) for e in x["event_per_class"]]})
+        if rows:
+            blocks.append("<h3>%s</h3>%s" % (esc(os.path.basename(f)), table(
+                ["run", "变体", "frame MI", "frame MA", "frame 子集 MA", "event MI", "event MA", "event 子集 MA"]
+                + [esc(c) for c in cls], rows)))
+    if not blocks:
+        return ""
+    note = ('<p class="note">训练无关的音符投票：在预测 onset 切出的每个音符段内平均 IPT 概率。onset_only 只把平均值写回音符开头 4 帧'
+            '（改变事件标签，不动其余帧）；seg_all 写回整段。子集 MA：Tech99 为 MA-T（去掉 tremolo），HuQin 为 MA7。'
+            '右侧为各类 event F1。数据来自 experiments/analysis/note_voting_*test*.json。</p>')
+    return '<section><h2>免参数音符投票对照（test）</h2>%s%s</section>' % (note, "".join(blocks))
 
 
 def render_all_runs(runs):
@@ -588,7 +698,9 @@ h3{font-size:15px;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px;color:va
 table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{padding:5px 8px;border-bottom:1px solid var(--bd);
 white-space:nowrap;text-align:left}th{position:sticky;top:0;background:var(--hl);font-weight:600}
 td.num{text-align:right;font-variant-numeric:tabular-nums}td.best{font-weight:700;color:var(--c1)}
-tr.ref td{color:var(--mut);font-style:italic}tr.ext td{background:var(--hl)}tbody tr:hover td{background:var(--hl)}
+tr.ref td{color:var(--mut);font-style:italic}
+tr.grp th{background:var(--card);text-align:center;font-size:12px}tr.grp th.g{border-left:2px solid var(--bd);border-right:2px solid var(--bd)}
+thead tr+tr th{top:auto}tr.ext td{background:var(--hl)}tbody tr:hover td{background:var(--hl)}
 table.md td,table.md th{white-space:normal}table.compact td{padding:3px 8px}
 code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--hl);padding:0 4px;border-radius:4px}
 .b{display:inline-block;padding:0 7px;border-radius:9px;font-size:11.5px;background:var(--hl);color:var(--mut)}
@@ -617,6 +729,7 @@ def main():
         '<div id="t99"></div>', render_tech99(runs, muqlc),
         '<div id="hq"></div>', render_huqin(runs),
         '<div id="mq"></div>', render_muqlc(muqlc),
+        '<div id="vote"></div>', render_voting(),
         '<div id="all"></div>', render_all_runs(runs),
         '<details id="notes"><summary>结论与笔记（experiments/RESULTS.md 全文）</summary><div class="mdbody">%s</div></details>' % md,
     ])
@@ -624,8 +737,8 @@ def main():
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="300">
 <title>MERTech 实验进展</title><style>%s</style></head><body>
 <header><h1>MERTech 实验进展</h1><div class="muted">生成于 %s · 每 10 分钟及每个 run 结束时自动更新 · 仓库 %s</div></header>
-<nav><a href="#">正在进行</a><a href="#t99">Tech99</a><a href="#hq">HuQin</a><a href="#mq">MuQ-LC</a>
-<a href="#all">全部 run</a><a href="#notes">结论与笔记</a></nav><main>%s</main></body></html>""" % (
+<nav><a href="#">正在进行</a><a href="#t99-ov">Tech99</a><a href="#hq-ov">HuQin</a><a href="#mq">MuQ-LC</a>
+<a href="#vote">投票对照</a><a href="#all">全部 run</a><a href="#notes">结论与笔记</a></nav><main>%s</main></body></html>""" % (
         CSS, gen, esc(commit), body)
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

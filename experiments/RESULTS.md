@@ -222,6 +222,36 @@ MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT
 - **和我们的模型比较**：MuQ-LC 的原始 frame MA 是 87.8（把 25 Hz 重复到 75 Hz，按我们的切片算），比 FPN 的 85.1 高 2.7 个点。event MA 75.1 和 baseline + Note 的 77.7、FPN + Note 的 75.1 相当；PN 59.4 比我们所有模型都高。
 - **按我们口径算的 PP 和 extract_notes event 没有意义**：PP frame 46.8、event 20.1。原因是 MuQ-LC 的 onset head 输出的是 25 Hz 的高斯软目标，峰值通常低于 extract_notes 的 0.5 阈值，重复到 75 Hz 后也不是单帧峰。和 MuQ-LC 比较时，应当用原始 frame 和它自己的解码器给出的 event。
 
+### 4.8 免参数音符投票 vs NoteHead（test，`analyze_note_voting.py --split test`，12-16）
+
+onset_only 投票：在预测 onset 切出的每个音符段内平均 IPT 概率，只写回音符开头 4 帧，不训练、不调参（变体和阈值在 2026-11 已在 Tech99 validation 上定好）。
+
+**HuQin**（MA7 = 事件数 ≥ 10 的 7 类）
+
+| 模型 | frame MI / MA10 / MA7 | event MI / MA10 / MA7 |
+|---|---|---|
+| baseline | 86.7 / 60.2 / 78.7 | 61.4 / 33.2 / 47.5 |
+| baseline + onset_only 投票 | 86.7 / 60.4 / 78.8 | 79.2 / 48.1 / **68.7** |
+| FPN + onset_only 投票 | 87.1 / 57.7 / 75.8 | 79.7 / 49.4 / **70.5** |
+| baseline + NoteHead | 87.0 / 61.3 / 80.1 | 72.5 / 45.3 / 60.6 |
+| baseline + NoteHead + 投票 | 87.1 / 61.6 / 80.6 | 80.6 / 50.8 / 68.5 |
+
+**Tech99**
+
+| 模型 | event MI / MA / MA-T：不投票 → onset_only 投票 |
+|---|---|
+| repro s42 | 91.3 / 74.5 / 81.4 → 92.1 / 76.8 / 83.5 |
+| repro s2026 | 89.8 / 65.9 / 73.5 → 91.7 / 73.9 / 80.7 |
+| repro s2027 | 91.7 / 75.4 / 81.6 → 92.6 / 80.6 / 84.5 |
+| repro 3 seed 均值 | 90.9 / 71.9 / 78.8 → 92.1 / 77.1 / 82.9 |
+| FPN s42 | 91.7 / 75.5 / 81.1 → 93.1 / 78.3 / 84.7 |
+| baseline + NoteHead s42 | 92.4 / 77.7 / 84.0 → 92.4 / 77.6 / 84.2 |
+
+- **NoteHead 在 event 上的收益基本能被免参数投票复现**。HuQin 上投票让 baseline 的 event MA7 从 47.5 升到 68.7，比 NoteHead 的 60.6 高 8 个点；NoteHead 再加投票也只有 68.5。Tech99 上 baseline 投票后的 3 seed 均值（77.1 / 82.9）和 NoteHead s42（77.7 / 84.0）相当，FPN 投票后（78.3 / 84.7）还更高。
+- 投票几乎不改变原始 frame 指标；NoteHead 在 HuQin 上原始 frame MA7 比 baseline 高 1.4（加投票后高 1.8），这是它目前唯一投票给不了的部分，且只有一个 seed。
+- 投票在 NoteHead 模型上没有作用，说明 NoteHead 学到的正是"音符内一致"这件事，但同样的效果不用训练也能拿到。
+- **对论文的影响**：把 NoteHead 当作主贡献、声称 event 提升，审稿人用投票基线就能否定。需要重新定位（见对话中的讨论）。
+
 ---
 
 ## 5. 泛化：CCOM-HuQin 零样本迁移（`eval_huqin_zeroshot.py`）

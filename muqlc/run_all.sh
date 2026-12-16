@@ -12,7 +12,7 @@ WAIT_FOR=${WAIT_FOR:-lrfix_unetnote}
 export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0}
 mkdir -p "$ROOT"
 EV="$ROOT/_events.log"
-log() { echo "$(date -Iseconds) $*" | tee -a "$EV"; }
+log() { echo "$(date -Iseconds) $*" | tee -a "$EV"; "$PY" scripts/make_dashboard.py >/dev/null 2>&1 || true; }
 
 if [ -n "$WAIT_FOR" ]; then
   log "WAIT for tmux session $WAIT_FOR"

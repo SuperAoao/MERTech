@@ -962,3 +962,7 @@ docs/aaai/codex_pack.zip
 
 # cached model predictions from analysis scripts
 experiments/analysis/*/cache/
+
+# auto-generated experiment dashboard (scripts/make_dashboard.py)
+experiments/dashboard.html
+experiments/dashboard.html.tmp

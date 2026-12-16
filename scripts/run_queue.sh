@@ -27,6 +27,8 @@ conda activate guzheng
 cd "$ROOT"
 export PYTHONUNBUFFERED=1
 export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0}
+# Refresh experiments/dashboard.html (gitignored) after every queue event; never fails the queue.
+dash() { python3 "$ROOT/scripts/make_dashboard.py" >/dev/null 2>&1 || true; }
 
 if [[ -n "${WAIT_FOR:-}" ]]; then
   echo "$(date -Iseconds) WAIT for tmux session $WAIT_FOR" >> "$EVENTS"
@@ -57,6 +59,7 @@ for job in $QUEUE; do
     fi
   fi
   echo "===== [$model s$seed] train start $(date -Iseconds) ====="
+  (sleep 300; dash) &
   python -u scripts/train.py "${args[@]}"
   rc=$?
   echo "===== [$model s$seed] exit code $rc at $(date -Iseconds) ====="
@@ -65,7 +68,9 @@ for job in $QUEUE; do
   else
     echo "$(date -Iseconds) FAILED ${model}_s${seed} rc=$rc" >> "$EVENTS"
   fi
+  dash
 done
 
 echo "===== $PROTOCOL queue done $(date -Iseconds) ====="
 echo "$(date -Iseconds) QUEUE_DONE $PROTOCOL" >> "$EVENTS"
+dash

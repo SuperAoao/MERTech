@@ -276,6 +276,68 @@ def gather_segments(x: torch.Tensor, segs: torch.Tensor):
     return out, mask
 
 
+PITCH_TRAJ_POINTS = 16
+PITCH_FEAT_DIM = 2 * PITCH_TRAJ_POINTS + 6
+
+
+def pitch_note_features(pitch_logits: torch.Tensor, segs: torch.Tensor) -> torch.Tensor:
+    """Pitch-trajectory features per note from the pitch head (no gradient into the pitch head).
+
+    Per frame: expected pitch bin E and confidence (max bin probability). Per note: E and the
+    confidence resampled to PITCH_TRAJ_POINTS points (E relative to the note's confidence-weighted
+    mean, /6 semitones), then slope (last vs first quarter), range, std, oscillation (sign changes of
+    the detrended curve), and the pitch step to the previous / next note of the same chunk.
+    Returns [S, PITCH_FEAT_DIM].
+    """
+    q = torch.sigmoid(pitch_logits.float())  # [B, P, T]
+    bins = torch.arange(q.shape[1], device=q.device, dtype=q.dtype).view(1, -1, 1)
+    e = (q * bins).sum(1) / (q.sum(1) + 1e-6)  # [B, T]
+    conf = q.max(1).values  # [B, T]
+    ec, mask = gather_segments(torch.stack([e, conf], -1), segs)  # [S, L, 2]
+    E, C = ec[..., 0], ec[..., 1]
+    mf = mask.to(E.dtype)
+    w = C * mf + 1e-6 * mf
+    mean = (E * w).sum(1) / w.sum(1).clamp(min=1e-6)  # [S]
+    lens = mask.sum(1).clamp(min=1)  # [S]
+    k = torch.arange(PITCH_TRAJ_POINTS, device=E.device, dtype=E.dtype)
+    pos = ((lens - 1).to(E.dtype).unsqueeze(1) * k / (PITCH_TRAJ_POINTS - 1)).round().long()  # [S, K]
+    e16 = E.gather(1, pos)
+    c16 = C.gather(1, pos)
+    rel = ((e16 - mean.unsqueeze(1)) / 6.0).clamp(-1, 1)
+    q4 = PITCH_TRAJ_POINTS // 4
+    slope = (e16[:, -q4:].mean(1) - e16[:, :q4].mean(1)) / 6.0
+    big = torch.finfo(E.dtype).max
+    rng = (E.masked_fill(~mask, -big).max(1).values - E.masked_fill(~mask, big).min(1).values) / 12.0
+    std = torch.sqrt(((E - mean.unsqueeze(1)) ** 2 * mf).sum(1) / lens.to(E.dtype)) / 6.0
+    trend = e16[:, :1] + (e16[:, -1:] - e16[:, :1]) * k / (PITCH_TRAJ_POINTS - 1)
+    d = e16 - trend
+    osc = ((d[:, 1:] * d[:, :-1]) < 0).to(E.dtype).mean(1)
+    same_prev = torch.zeros_like(mean, dtype=torch.bool)
+    same_prev[1:] = segs[1:, 0] == segs[:-1, 0]
+    prev_mean = torch.cat([mean[:1], mean[:-1]])
+    next_mean = torch.cat([mean[1:], mean[-1:]])
+    same_next = torch.zeros_like(same_prev)
+    same_next[:-1] = same_prev[1:]
+    dprev = torch.where(same_prev, mean - prev_mean, torch.zeros_like(mean)) / 12.0
+    dnext = torch.where(same_next, next_mean - mean, torch.zeros_like(mean)) / 12.0
+    scal = torch.stack([slope, rng, std, osc, dprev, dnext], 1).clamp(-2, 2)
+    return torch.cat([rel, c16, scal], 1)
+
+
+def notes_bigru(gru: nn.GRU, z: torch.Tensor, seg_batch: torch.Tensor, b_size: int) -> torch.Tensor:
+    """Run a BiGRU over the notes of each chunk (segments are ordered by chunk, then time)."""
+    counts = torch.bincount(seg_batch, minlength=b_size)
+    n_max = int(counts.max().item())
+    pos = torch.cat([torch.arange(int(n), device=z.device) for n in counts])
+    pad = z.new_zeros(b_size, n_max, z.shape[-1])
+    pad[seg_batch, pos] = z
+    lengths = counts.clamp(min=1).cpu()
+    packed = nn.utils.rnn.pack_padded_sequence(pad, lengths, batch_first=True, enforce_sorted=False)
+    out, _ = gru(packed)
+    out, _ = nn.utils.rnn.pad_packed_sequence(out, batch_first=True, total_length=n_max)
+    return out[seg_batch, pos]
+
+
 class NoteHead(nn.Module):
     """
     Note-level IPT classifier. Pools frame features inside each note segment
@@ -298,8 +360,12 @@ class NoteHead(nn.Module):
         dropout: float = 0.1,
         broadcast: str = "segment",
         onset_span: int = 4,
+        pitch: bool = False,
+        ctx: bool = False,
     ):
         super().__init__()
+        self.use_pitch = bool(pitch)
+        self.use_ctx = bool(ctx)
         if broadcast not in ("segment", "onset"):
             raise ValueError(f"note head broadcast must be segment|onset, got {broadcast!r}")
         self.broadcast = broadcast
@@ -308,17 +374,23 @@ class NoteHead(nn.Module):
         self.proj = nn.Sequential(nn.Linear(d_model, hidden), nn.GELU(), nn.Dropout(dropout))
         self.att_w = nn.Linear(hidden, hidden)
         self.att_v = nn.Linear(hidden, 1, bias=False)
+        d_in = 3 * hidden + 1
+        if self.use_pitch:
+            self.pitch_proj = nn.Sequential(nn.Linear(PITCH_FEAT_DIM, hidden), nn.GELU(), nn.Dropout(dropout))
+            d_in += hidden
+        if self.use_ctx:
+            self.ctx = nn.GRU(hidden, hidden // 2, batch_first=True, bidirectional=True)
         self.classifier = nn.Sequential(
-            nn.Linear(3 * hidden + 1, hidden),
+            nn.Linear(d_in, hidden),
             nn.GELU(),
             nn.Dropout(dropout),
             nn.Linear(hidden, num_classes),
         )
         self.gate = nn.Parameter(torch.zeros(num_classes))
 
-    def forward(self, x: torch.Tensor, segs: torch.Tensor):
+    def forward(self, x: torch.Tensor, segs: torch.Tensor, pitch_logits: torch.Tensor = None):
         """
-        x: [B, T, D] frame features; segs: [S, 3].
+        x: [B, T, D] frame features; segs: [S, 3]; pitch_logits: [B, P, T] (used when pitch=True).
         Returns (note_logits [S, C], frame_note_logits [B, C, T], att [S, L] or None).
         """
         b_size, t_len, _ = x.shape
@@ -335,8 +407,14 @@ class NoteHead(nn.Module):
         lens = mask.sum(1, keepdim=True).clamp(min=1).to(hs.dtype)
         pooled_mean = (hs * m).sum(1) / lens
         pooled_max = hs.masked_fill(~mask.unsqueeze(-1), float("-inf")).max(1).values
-        feat = torch.cat([pooled_att, pooled_mean, pooled_max, torch.log(lens)], dim=-1)
-        note_logits = self.classifier(feat)  # [S, C]
+        parts = [pooled_att, pooled_mean, pooled_max, torch.log(lens)]
+        if self.use_pitch:
+            parts.append(self.pitch_proj(pitch_note_features(pitch_logits.detach(), segs)))
+        feat = torch.cat(parts, dim=-1)
+        z = self.classifier[2](self.classifier[1](self.classifier[0](feat)))  # [S, H]
+        if self.use_ctx:
+            z = z + notes_bigru(self.ctx, z, segs[:, 0], b_size)
+        note_logits = self.classifier[3](z)  # [S, C]
 
         # Broadcast: frame -> segment index (or S = "no segment" -> zero row).
         seg_of_frame = torch.full((b_size * t_len,), segs.shape[0], dtype=torch.long, device=x.device)
@@ -464,6 +542,8 @@ class SSLNet(nn.Module):
                 hidden=config.NOTE_HEAD_HIDDEN,
                 dropout=config.NOTE_HEAD_DROPOUT,
                 broadcast=config.NOTE_HEAD_BROADCAST,
+                pitch=getattr(config, "NOTE_HEAD_PITCH", False),
+                ctx=getattr(config, "NOTE_HEAD_CTX", False),
             )
         # Set by the trainer to the ground-truth onset label [B, 1, T] for one
         # forward pass (note_head_train_segments: gt); None -> predicted onsets.
@@ -530,11 +610,19 @@ class SSLNet(nn.Module):
             else:
                 onset_bin = torch.sigmoid(onset_pred_deta.squeeze(-1)) >= config.EVAL_ONSET_THRESHOLD
             segs = note_segments_from_onset(onset_bin)
-            note_logits, frame_note, att = self.note_head(x_task, segs)
+            note_logits, frame_note, att = self.note_head(x_task, segs, pitch_pred_out)
             self._note_logits = note_logits
             self._note_segments = segs
             self._note_att = att
             IPT_pred_out = self.note_head.fuse(IPT_pred_out, frame_note)
+            if not self.training and getattr(config, "NOTE_HEAD_DECISION", "add") == "onset_replace":
+                # The note decides the event label: its logit replaces the fused output on the
+                # note's first onset_span frames (where post-processing reads the event class).
+                IPT_pred_out = IPT_pred_out.clone()
+                span = self.note_head.onset_span
+                for i in range(segs.shape[0]):
+                    b, s0, e0 = (int(v) for v in segs[i])
+                    IPT_pred_out[b, :, s0:min(e0, s0 + span)] = note_logits[i].unsqueeze(-1)
 
         return IPT_pred_out,pitch_pred_out,onset_pred_out
 

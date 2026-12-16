@@ -68,6 +68,10 @@ NOTE_HEAD_DROPOUT = 0.1
 NOTE_HEAD_BROADCAST = "segment"  # segment: whole note | onset: first 4 frames
 NOTE_HEAD_TRAIN_SEGMENTS = "gt"  # gt: ground-truth onsets in training | pred
 NOTE_HEAD_LOSS_WEIGHT = 1.0  # note-level BCE weight (model-specific aux loss)
+NOTE_HEAD_PITCH = False  # add pitch-trajectory features (from the pitch head) to each note
+NOTE_HEAD_CTX = False  # BiGRU over the notes of a chunk (neighbouring-note context)
+NOTE_HEAD_DECISION = "add"  # add: gated add only | onset_replace: at eval, the note probability
+                            # replaces the fused output on the note's first 4 frames (event label)
 PN_IDX = 6  # dianyin / PN row in IPT_label
 PLUCKS_IDX = 1  # boxian / plucks row
 

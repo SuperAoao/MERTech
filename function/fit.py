@@ -599,7 +599,8 @@ class Trainer:
                 target_o = Variable(_input[3].to(device))
 
                 use_note_head = getattr(self.model, "note_head", None) is not None
-                if use_note_head and config_runtime.NOTE_HEAD_TRAIN_SEGMENTS == "gt":
+                nh_segs = config_runtime.NOTE_HEAD_TRAIN_SEGMENTS
+                if use_note_head and (nh_segs == "gt" or (nh_segs == "mix" and np.random.rand() < 0.5)):
                     self.model._note_onset_override = target_o
                 try:
                     IPT_pred, pitch_pred, onset_pred = self.model(data)

@@ -68,6 +68,9 @@ def default_experiment_dict() -> Dict[str, Any]:
             "note_head_broadcast": config_mod.NOTE_HEAD_BROADCAST,
             "note_head_train_segments": config_mod.NOTE_HEAD_TRAIN_SEGMENTS,
             "note_head_loss_weight": config_mod.NOTE_HEAD_LOSS_WEIGHT,
+            "note_head_pitch": config_mod.NOTE_HEAD_PITCH,
+            "note_head_ctx": config_mod.NOTE_HEAD_CTX,
+            "note_head_decision": config_mod.NOTE_HEAD_DECISION,
         },
         "training": {
             "lr": 1e-3,
@@ -392,12 +395,18 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
         raise ValueError("model.note_head_broadcast must be segment|onset, got %r" % nh_bc)
     config_mod.NOTE_HEAD_BROADCAST = nh_bc
     nh_seg = str(model.get("note_head_train_segments", "gt")).lower()
-    if nh_seg not in ("gt", "pred"):
-        raise ValueError("model.note_head_train_segments must be gt|pred, got %r" % nh_seg)
+    if nh_seg not in ("gt", "pred", "mix"):
+        raise ValueError("model.note_head_train_segments must be gt|pred|mix, got %r" % nh_seg)
     config_mod.NOTE_HEAD_TRAIN_SEGMENTS = nh_seg
     config_mod.NOTE_HEAD_LOSS_WEIGHT = float(
         model.get("note_head_loss_weight", config_mod.NOTE_HEAD_LOSS_WEIGHT)
     )
+    config_mod.NOTE_HEAD_PITCH = bool(model.get("note_head_pitch", False))
+    config_mod.NOTE_HEAD_CTX = bool(model.get("note_head_ctx", False))
+    nh_dec = str(model.get("note_head_decision", "add")).lower()
+    if nh_dec not in ("add", "onset_replace"):
+        raise ValueError("model.note_head_decision must be add|onset_replace, got %r" % nh_dec)
+    config_mod.NOTE_HEAD_DECISION = nh_dec
 
     config_mod.BATCH_SIZE = int(training.get("batch_size", config_mod.BATCH_SIZE))
     config_mod.EARLY_STOPPING = int(training.get("early_stopping", config_mod.EARLY_STOPPING))

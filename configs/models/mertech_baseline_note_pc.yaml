@@ -1,0 +1,36 @@
+# NoteHead + pitch-trajectory features + BiGRU note context, onset_replace decision.
+# MERTech baseline + note-level IPT head (attention pooling inside onset-
+# delimited notes, broadcast to frames, gated add to frame logits).
+# MERTech baseline architecture (paper Fig. 1b): MERT-v1-95M weighted-sum
+# features -> onset MLP + IPT x pitch MLP -> self-attention refinement.
+# No FPT, no PN head. The fpt_* / pn_* values below are inert when disabled.
+model_id: mertech_baseline_note_pc
+model:
+  url: m-a-p/MERT-v1-95M
+  freeze_all: false            # paper: freeze CNN feature extractor only
+  use_fpt: false
+  fpt_levels: 1
+  fpt_num_layers: 1
+  fpt_num_heads: 8
+  fpt_dropout: 0.1
+  fpt_style: fpn
+  fpt_res_gate_mode: learnable
+  fpt_res_gate_value: 1.0
+  use_fpt_onset_bypass: false
+  use_pn_head_bypass: false
+  use_pn_head: false
+  pn_head_context: 5
+  pn_head_hidden: 256
+  pn_head_dropout: 0.2
+  pn_head_use_pluck_gate: false
+  pn_head_use_onset_gate: false
+  pn_fusion_alpha: 0.0
+  use_note_head: true
+  note_head_hidden: 256
+  note_head_dropout: 0.1
+  note_head_broadcast: segment
+  note_head_train_segments: gt
+  note_head_loss_weight: 1.0
+  note_head_pitch: true
+  note_head_ctx: true
+  note_head_decision: onset_replace

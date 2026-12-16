@@ -252,6 +252,32 @@ onset_only 投票：在预测 onset 切出的每个音符段内平均 IPT 概率
 - 投票在 NoteHead 模型上没有作用，说明 NoteHead 学到的正是"音符内一致"这件事，但同样的效果不用训练也能拿到。
 - **对论文的影响**：把 NoteHead 当作主贡献、声称 event 提升，审稿人用投票基线就能否定。需要重新定位（见对话中的讨论）。
 
+### 4.9 NoteHead 的判定方式诊断，以及 NoteHead v2 筛选（12-16）
+
+**诊断**（`scripts/posthoc_note.py diag`，只用缓存的推理输出，不训练）：把 NoteHead 的音符级判断直接写进音符开头 4 帧（事件标签取自这里），而不是只按门控加到帧输出上。
+
+| 模型（s42） | 划分 | 门控相加（原输出） | baseline + 投票 | NoteHead 判断直接决定事件 |
+|---|---|---|---|---|
+| HuQin baseline + Note | test | 72.5 / 45.3 / 60.6 | 79.1 / 48.1 / 68.7 | **80.8 / 53.1 / 72.3** |
+| HuQin baseline + Note | val | 64.8 / 42.4 / 55.9 | 71.5 / 43.9 / 61.1 | **72.2 / 51.7 / 63.1** |
+| Tech99 baseline + Note | test | 92.4 / 77.7 / 84.0 | 92.1 / 76.8 / 83.5（repro s42） | 92.1 / 77.6 / 83.8 |
+| Tech99 baseline + Note | val | 92.0 / 75.3 / 83.5 | — | 92.3 / 77.9 / 84.2 |
+| Tech99 FPN + Note | test | 92.7 / 75.1 / 83.2 | 93.1 / 78.3 / 84.7（FPN 无 Note） | 92.5 / 75.2 / 83.0 |
+
+数值为 event MI / MA / 子集 MA（HuQin MA7，Tech99 MA-T）。
+
+- **HuQin 上，NoteHead 的音符分类器本身比投票好**：直接决定事件后，test MA7 比 baseline + 投票高 3.6，val 高 2.0。之前输给投票，是门控相加冲淡了它。
+- **Tech99 上和投票持平**：古筝是弹拨乐器，技法主要由起音决定，取平均已经够用。
+- **冻结模型上训练新分类器的筛选方式不可行**：HuQin baseline 在 train 上 frame MA 97、投票后 event MA 97.7，train 缓存几乎完美，学不到测试时需要的纠错。
+
+**NoteHead v2**（`function/model.py`，commit b8d0b78），新增三项可开关的改动：
+- `note_head_decision: onset_replace`：推理时由音符判断决定事件标签（训练不变）。
+- `note_head_pitch`：从音高头取音符内的音高轨迹（16 点相对音高和置信度、斜率、范围、标准差、摆动次数、与前后音符的音高差），投票拿不到这些信息。
+- `note_head_ctx`：在一个片段内的音符序列上加 BiGRU，看相邻音符。
+- `note_head_train_segments: mix`：训练时一半用标注 onset、一半用预测 onset。
+
+**筛选**（协议 `huqin_screen`：huqin_lrfix 改为 400 个 epoch，只用于筛选；tmux `q_screen`，12-16 17:40 开始，每个约 5 小时）：依次为 note_or（只改判定方式）、note_pcm（全部改动）、baseline（同预算下的投票参照）、note_p、note_pc。成功标准：在 val 和 test 上都明显超过同预算 baseline + 投票。
+
 ---
 
 ## 5. 泛化：CCOM-HuQin 零样本迁移（`eval_huqin_zeroshot.py`）

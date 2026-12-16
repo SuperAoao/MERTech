@@ -619,6 +619,30 @@ def render_voting():
     return '<section><h2>免参数音符投票对照（test）</h2>%s%s</section>' % (note, "".join(blocks))
 
 
+def render_posthoc():
+    """NoteHead decision diagnostics and post-hoc note classifiers (experiments/analysis/posthoc_note/)."""
+    files = sorted(glob.glob(os.path.join(ROOT, "experiments", "analysis", "posthoc_note", "*.json")))
+    rows = []
+    for f in files:
+        d = load_json(f) or {}
+        name = os.path.splitext(os.path.basename(f))[0]
+        for split, res in (d.get("results") or {}).items():
+            for variant, x in res.items():
+                if not isinstance(x, dict) or "event_sub" not in x:
+                    continue
+                rows.append(["<code>%s</code>" % esc(name), esc(split), esc(variant), N(x["frame_mi"]),
+                             N(x["frame_ma"]), N(x["frame_sub"]), N(x["event_mi"]), N(x["event_ma"]),
+                             N(x["event_sub"])])
+    if not rows:
+        return ""
+    note = ('<p class="note">在冻结模型的缓存输出上比较不同的事件判定方式（scripts/posthoc_note.py）。'
+            '“NoteHead note logits at onset”：让 NoteHead 的音符判断直接写进音符开头 4 帧（即事件标签），'
+            '而不是只按门控加到帧输出上。子集 MA：Tech99 为 MA-T，HuQin 为 MA7。</p>')
+    return '<section><h2>NoteHead 判定方式诊断</h2>%s%s</section>' % (note, table(
+        ["诊断", "划分", "判定方式", "frame MI", "frame MA", "frame 子集 MA", "event MI", "event MA", "event 子集 MA"],
+        rows, classes="compact"))
+
+
 def render_all_runs(runs):
     rows = []
     for r in sorted(runs, key=lambda r: r["started"] or "", reverse=True):
@@ -730,6 +754,7 @@ def main():
         '<div id="hq"></div>', render_huqin(runs),
         '<div id="mq"></div>', render_muqlc(muqlc),
         '<div id="vote"></div>', render_voting(),
+        '<div id="diag"></div>', render_posthoc(),
         '<div id="all"></div>', render_all_runs(runs),
         '<details id="notes"><summary>结论与笔记（experiments/RESULTS.md 全文）</summary><div class="mdbody">%s</div></details>' % md,
     ])
@@ -738,7 +763,7 @@ def main():
 <title>MERTech 实验进展</title><style>%s</style></head><body>
 <header><h1>MERTech 实验进展</h1><div class="muted">生成于 %s · 每 10 分钟及每个 run 结束时自动更新 · 仓库 %s</div></header>
 <nav><a href="#">正在进行</a><a href="#t99-ov">Tech99</a><a href="#hq-ov">HuQin</a><a href="#mq">MuQ-LC</a>
-<a href="#vote">投票对照</a><a href="#all">全部 run</a><a href="#notes">结论与笔记</a></nav><main>%s</main></body></html>""" % (
+<a href="#vote">投票对照</a><a href="#diag">判定诊断</a><a href="#all">全部 run</a><a href="#notes">结论与笔记</a></nav><main>%s</main></body></html>""" % (
         CSS, gen, esc(commit), body)
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

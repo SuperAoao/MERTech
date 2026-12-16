@@ -33,7 +33,7 @@
 按顺序执行，每一项都等前一项结束：
 1. `paper_repro_lrfix/fptunet_L3N1H8_note_s42`（U-Net + NoteHead）：12-14 21:34 完成，结果已写入主表。
 2. MuQ-LC 复现（s42）：12-14 22:30 完成，结果见 §4.7。tmux 会话 `muqlc_repro`，输出在 `runs/guzheng/muqlc_repro/`，计划见 `experiments/muqlc_repro_plan.md`。
-3. HuQin 同域训练：12-14 22:30 开始，baseline 和 baseline + NoteHead 已完成，结果见 §5.1；FPN 预计 12-16 15:00 前后完成。tmux 会话 `huqin_queue`，协议 `huqin_lrfix`，输出在 `runs/huqin/huqin_lrfix/`。
+3. HuQin 同域训练：12-14 22:30 开始，baseline 和 baseline + NoteHead 已完成，结果见 §5.1；FPN 于 12-16 15:28 完成，队列已全部跑完。tmux 会话 `huqin_queue`，协议 `huqin_lrfix`，输出在 `runs/huqin/huqin_lrfix/`。
    - 3 个模型依次跑：mertech_baseline → mertech_baseline_note → fpt_L2N1H8（都是 s42）。
    - 10 个类别：Normal、Vibrato、UPort、DPort、Trill（含打音）、DTG（顿弓 + 跳弓）、Tremolo、Pizz、DianG、PaoG。
    - 按曲目划分，同一曲目的各段都在同一侧：train 36 段 48.5 分钟，val 9 段 11.5 分钟，test 12 段 17.4 分钟。
@@ -252,7 +252,7 @@ MA7 只算 test 中事件数 ≥ 10 的 7 类：Normal、Vibrato、UPort、DPort
 |---|---|---|---|---|---|
 | mertech_baseline | 295 | 86.7 / 60.2 / 78.7 | 66.6 / 43.7 / 57.7 | 61.4 / 33.2 / 47.5 | 89.2 |
 | baseline + NoteHead | 285 | 87.0 / 61.3 / 80.1 | **79.4 / 54.9 / 71.2** | **72.5 / 45.3 / 60.6** | 89.4 |
-| FPN（L2N1H8） | | 训练中（12-16 01:27 开始） | | | |
+| FPN（L2N1H8） | 305 | 87.1 / 57.6 / 75.6 | 67.7 / 42.2 / 54.2 | 64.5 / 32.6 / 46.5 | 89.9 |
 
 baseline 各类 frame / event F1：Normal 88.7 / 68.7、Vibrato 92.4 / 59.1、UPort 69.7 / 44.3、DPort 79.0 / 42.1、Trill 84.7 / 51.7、DTG 57.0 / 51.2、Tremolo 79.3 / 15.4、Pizz 0 / 0、DianG 51.4 / 0、PaoG 0 / 0。
 
@@ -260,6 +260,8 @@ baseline 各类 frame / event F1：Normal 88.7 / 68.7、Vibrato 92.4 / 59.1、UP
 - **checkpoint 选择偏向早期**：按 validation frame F1 选出第 295 个 epoch（val frame MA 57.5、event MA 32.2），但 val event MA 一直在涨，到 2000 个 epoch 时是 41.9。如果按 event 指标选，test event 可能会高不少。
 - **NoteHead 在 HuQin 上收益很大**：onset 峰 F1 两者几乎一样（89.2 / 89.4），但 event MI 从 61.4 升到 72.5，event MA7 从 47.5 升到 60.6（+13.1），PP frame MI 从 66.6 升到 79.4，PP 后的 recall 从 52.8 升到 71.7。各类 event F1 涨幅：Vibrato +16.1、UPort +18.3、DPort +21.2、Trill +23.6、DianG 0 → 28.6；Tremolo 没变（15.8）。原始 frame 基本持平（MA7 78.7 → 80.1）。这印证了上面的判断：baseline 的帧分类没问题，错在按音符切开时，NoteHead 把整个音符的判断广播到整段，正好解决这一点。比 Tech99 上的提升（event MA-T +2.6）大得多，可以作为论文里 NoteHead 的主要证据之一。
 - **NoteHead 的 checkpoint 选择问题小一些**：val event MA 在第 500 个 epoch 前后达到约 47.5，之后稳定在 45 左右，不像 baseline 那样一直上涨。
+- **FPN 在 HuQin 上没有收益**：event MI 64.5 比 baseline 高 3.1，但 MA7 46.5 比 baseline 的 47.5 还低，原始 frame MA7 也从 78.7 降到 75.6，主要是 DTG（57.0 → 49.9）和 Tremolo（79.3 → 62.0）这两个小类变差。PP 口径的表现和 Tech99 上一样：类别激活和 onset 对不齐，PP 后 recall 只有 54.4。
+- **结论（单 seed）**：在 HuQin 上，NoteHead 是唯一有明显收益的改动；FPN 的多尺度特征没有带来帮助。论文里的 HuQin 表可以用 baseline / FPN / baseline + NoteHead 三行说明这一点；如果要报 FPN + NoteHead 还需要再跑。
 - **耗时**：每个 run 约 13–14 小时。
 
 ## 6. 相关工作对照（写论文时要用到）

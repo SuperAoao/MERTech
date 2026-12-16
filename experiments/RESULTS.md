@@ -278,6 +278,24 @@ onset_only 投票：在预测 onset 切出的每个音符段内平均 IPT 概率
 
 **筛选**（协议 `huqin_screen`：huqin_lrfix 改为 400 个 epoch，只用于筛选；tmux `q_screen`，12-16 17:40 开始，每个约 5 小时）：依次为 note_or（只改判定方式）、note_pcm（全部改动）、baseline（同预算下的投票参照）、note_p、note_pc。成功标准：在 val 和 test 上都明显超过同预算 baseline + 投票。
 
+**筛选结果（12-17，HuQin，s42，400 epoch，`runs/huqin/huqin_screen/`）**：
+
+| 模型 | best ep | test Frame 原始 MI / MA10 / MA7 | test Frame PP MI / MA10 / MA7 | test Event MI / MA10 / MA7 | val Event MI / MA10 / MA7 |
+|---|---|---|---|---|---|
+| baseline | 200 | 86.8 / 59.3 / 78.1 | 53.1 / 39.4 / 49.5 | 45.3 / 25.4 / 34.8 | 39.5 / 23.4 / 30.5 |
+| baseline + 投票 | 200 | 86.9 / 59.7 / 77.9 | — | 79.4 / 48.7 / 66.7 | 72.5 / 44.3 / 60.3 |
+| **note_or** | 290 | 87.3 / 61.6 / 79.4 | 84.5 / 58.9 / **76.4** | **80.5 / 52.3 / 71.2** | 71.7 / 51.2 / **63.0** |
+| note_p | 250 | 87.2 / 60.8 / 79.5 | 84.6 / 58.3 / 76.4 | 79.9 / 52.0 / 70.7 | 72.1 / 52.0 / 63.0 |
+| note_pcm | 175 | 86.8 / 60.7 / 79.0 | 84.4 / 58.8 / 76.3 | 80.5 / 50.5 / 68.6 | 71.4 / 49.9 / 62.7 |
+| note_pc | 95 | 86.9 / 59.1 / 78.3 | 82.8 / 45.8 / 65.4 | 79.5 / 44.4 / 63.5 | 71.6 / 36.3 / 51.8 |
+
+投票结果见 `experiments/analysis/note_voting_huqin_screen_{test,validation}.json`。
+
+- **筛选通过**：note_or 的 event MA7 比同预算 baseline + 投票高 4.5（test）和 2.7（val），MA10 高 3.6 和 6.9。
+- **起作用的是判定方式**。音高轨迹无额外收益（note_p 与 note_or 持平）。BiGRU 上下文有害，主要伤 Tremolo（pcm test Tremolo event 35.7，note_pc 13.3）。
+- note_pc 按 val frame MI 选在第 95 个 epoch，Tremolo 尚未学出。但它在 val 上的 event MA7 到第 351 个 epoch 也只有 61.3，仍低于 note_or。
+- **下一步**：note_or 跑完整协议 s42，先 Tech99（`paper_repro_lrfix`，12-17 10:48 开始），再 HuQin（`huqin_lrfix`）。之后跑多 seed。
+
 ---
 
 ## 5. 泛化：CCOM-HuQin 零样本迁移（`eval_huqin_zeroshot.py`）

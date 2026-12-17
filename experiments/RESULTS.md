@@ -338,6 +338,24 @@ baseline 各类 frame / event F1：Normal 88.7 / 68.7、Vibrato 92.4 / 59.1、UP
 - **结论（单 seed）**：在 HuQin 上，NoteHead 是唯一有明显收益的改动；FPN 的多尺度特征没有带来帮助。论文里的 HuQin 表可以用 baseline / FPN / baseline + NoteHead 三行说明这一点；如果要报 FPN + NoteHead 还需要再跑。
 - **耗时**：每个 run 约 13–14 小时。
 
+**s2026（12-18）**，test：
+
+| 模型 | best epoch | frame MI / MA10 / MA7（原始） | frame MI / MA10 / MA7（PP） | event MI / MA10 / MA7 | event P / R |
+|---|---|---|---|---|---|
+| mertech_baseline | 170 | 87.0 / 61.2 / 79.9 | 50.9 / 37.1 / 48.0 | 48.4 / 27.1 / 35.1 | 62.0 / 39.8 |
+| baseline + NoteHead | 270 | 87.1 / 61.0 / 79.1 | 79.0 / 55.4 / 70.9 | 73.8 / 44.8 / 61.9 | 79.9 / 68.5 |
+
+判定诊断（`posthoc_note.py diag`，不重新训练，`experiments/analysis/posthoc_note/diag_hq_*_s2026.json`），event MI / MA10 / MA7：
+
+| 划分 | baseline + 投票 | Note + 投票 | Note 判断直接决定事件 |
+|---|---|---|---|
+| test | 79.2 / 52.3 / 68.3 | 80.5 / 50.7 / 69.9 | **80.7 / 53.0 / 72.9** |
+| val | 73.1 / 44.9 / 59.9 | **72.5 / 48.0 / 62.5** | 71.8 / 46.5 / 61.1 |
+
+- test 上 Note 直接决定事件的 MA7 比 baseline + 投票高 4.6，和 s42 的 3.6 方向一致。
+- val 上只高 1.2，而且比 Note + 投票低 1.4。s42 在 val 上是 Note 决定更好（63.1 对 61.1）。两个 seed 在 val 上不一致，要等 note_or 完整协议多 seed 的结果再下结论。
+- baseline 的 event 对 seed 很敏感：未投票时 test MA7 s42 为 47.5，s2026 为 35.1。但投票后两个 seed 接近（68.7 / 68.3），说明差别主要在 onset 后处理。
+
 ## 6. 相关工作对照（写论文时要用到）
 
 - **Li 等，ISMIR 2022**：在音符内对帧概率求和，再取最大的一类（argmax），单标签、不可学习，并替换掉原来的帧预测。和我们的零参数投票等价。

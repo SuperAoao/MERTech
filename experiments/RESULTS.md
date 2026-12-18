@@ -354,6 +354,18 @@ baseline 各类 frame / event F1：Normal 88.7 / 68.7、Vibrato 92.4 / 59.1、UP
 
 - test 上 Note 直接决定事件的 MA7 比 baseline + 投票高 4.6，和 s42 的 3.6 方向一致。
 - val 上只高 1.2，而且比 Note + 投票低 1.4。s42 在 val 上是 Note 决定更好（63.1 对 61.1）。两个 seed 在 val 上不一致，要等 note_or 完整协议多 seed 的结果再下结论。
+**note_or 完整协议（12-18，8GPU 服务器 GPU 0 / 6，commit 5fbda5a，test）**：
+
+| seed | best ep | frame 原始 MI / MA10 / MA7 | frame PP MI / MA10 / MA7 | event MI / MA10 / MA7 | event P / R | val event MI / MA10 / MA7 |
+|---|---|---|---|---|---|---|
+| s42 | 560 | 86.9 / 60.4 / 79.3 | 84.3 / 58.7 / 77.0 | 80.5 / 52.0 / 70.2 | 79.9 / 81.3 | 72.1 / 50.3 / 62.0 |
+| s2026 | 270 | 87.1 / 60.7 / 78.9 | 83.7 / 58.1 / 75.3 | 80.7 / 53.0 / 72.9 | 79.4 / 82.1 | 71.8 / 46.9 / 61.6 |
+
+和同 seed 的 baseline + 投票比，event MA7 test / val：s42 +1.5 / +0.9，s2026 +4.6 / +1.7。两个 seed 的平均：test 71.6 对 68.5（+3.1），val 61.8 对 60.5（+1.3）。
+
+- note_or 和 note 的训练完全相同，判定方式只在推理时起作用。s2026 两者选到同一个 epoch（270），test event 与判定诊断的结果完全一致（80.7 / 53.0 / 72.9）。s42 因为在不同机器上训练，选到第 560 个 epoch（note 是第 285 个）。
+- 按 val event MA7 看，最好的 epoch 是第 606 个（s42，64.6）和第 386 个（s2026，64.2），都比按 frame MI 选出的 epoch 高 2–3 个点。
+
 - baseline 的 event 对 seed 很敏感：未投票时 test MA7 s42 为 47.5，s2026 为 35.1。但投票后两个 seed 接近（68.7 / 68.3），说明差别主要在 onset 后处理。
 
 ## 6. 相关工作对照（写论文时要用到）

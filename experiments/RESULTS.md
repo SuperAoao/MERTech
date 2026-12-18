@@ -366,6 +366,8 @@ baseline 各类 frame / event F1：Normal 88.7 / 68.7、Vibrato 92.4 / 59.1、UP
 - note_or 和 note 的训练完全相同，判定方式只在推理时起作用。s2026 两者选到同一个 epoch（270），test event 与判定诊断的结果完全一致（80.7 / 53.0 / 72.9）。s42 因为在不同机器上训练，选到第 560 个 epoch（note 是第 285 个）。
 - 按 val event MA7 看，最好的 epoch 是第 606 个（s42，64.6）和第 386 个（s2026，64.2），都比按 frame MI 选出的 epoch 高 2–3 个点。
 
+**Tech99 note_or 完整协议 s42（12-19，本机）**：best 第 1325 个 epoch（与 note s42 相同）。test frame 原始 MI / MA / MA-T 91.0 / 83.1 / 81.8，PP 90.7 / 82.0 / 80.6，event 92.1 / 77.6 / 83.8（P / R 92.2 / 92.0），与判定诊断完全一致。同机同 seed 时 note_or 与 note 训练相同，所以以后只需训练 note、两种判定都评测。Tech99 上 note_or（83.8）≈ note 门控相加（84.0）≈ baseline + 投票（s42 83.5，3 seed 均值 82.9）。
+
 - baseline 的 event 对 seed 很敏感：未投票时 test MA7 s42 为 47.5，s2026 为 35.1。但投票后两个 seed 接近（68.7 / 68.3），说明差别主要在 onset 后处理。
 
 ## 6. 相关工作对照（写论文时要用到）

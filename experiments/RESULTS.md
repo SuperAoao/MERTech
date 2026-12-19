@@ -296,6 +296,20 @@ onset_only 投票：在预测 onset 切出的每个音符段内平均 IPT 概率
 - note_pc 按 val frame MI 选在第 95 个 epoch，Tremolo 尚未学出。但它在 val 上的 event MA7 到第 351 个 epoch 也只有 61.3，仍低于 note_or。
 - **下一步**：note_or 跑完整协议 s42，先 Tech99（`paper_repro_lrfix`，12-17 10:48 开始），再 HuQin（`huqin_lrfix`）。之后跑多 seed。
 
+### 4.10 NoteHead 的解码实验（12-19，`scripts/note_decode_exp.py`，缓存，不训练）
+
+event MI / MA / 子集 MA（HuQin MA7，Tech99 MA-T），以及 frame 子集 MA（原始）。结果见 `experiments/analysis/note_decode/`。
+
+| 模型（test） | A note_or（写开头 4 帧） | B 写满整个音符 | C 用帧和低阈值 onset 补 onset（val 选参） | 标注 onset + note_or（上限） |
+|---|---|---|---|---|
+| HuQin note s42 | 80.8 / 53.1 / 72.3，frame 79.7 | 事件同 A，frame 74.5 | 80.7 / 53.1 / 72.3（+82 个 onset） | 92.8 / 62.4 / 84.4 |
+| HuQin note s2026 | 80.7 / 53.0 / 72.9，frame 78.9 | 事件同 A，frame 74.7 | 80.8 / 53.2 / 73.1（+91） | 92.7 / 60.7 / 81.9 |
+| Tech99 note s42 | 92.1 / 77.6 / 83.8，frame 81.8 | 事件同 A，frame 81.7 | 92.1 / 77.6 / 83.8（+3） | 93.1 / 83.2 / 84.1 |
+
+- **写满整个音符没有好处**：事件不变（事件只读开头几帧），HuQin 的原始 frame 子集 MA 降约 5 个点。很多技巧只占音符的一部分，帧分类头在这一点上更准。`fill_max`（取两者较大值）也降，事件还会变差。
+- **用帧补 onset 基本无效**：在 val 上能涨 0.7–1.3，但到 test 上只有 0–0.2，属于在 val 上调参过拟合。漏检的 onset 不多，帧分类头也救不回来。
+- **onset 是 HuQin 的主要瓶颈**：换成标注 onset 后，event MA7 提高 9–12 个点（72 → 82–84）。Tech99 上只提高 0.3（MA 提高 5.6，主要是 tremolo）。要进一步提升 HuQin，应该改进 onset 检测本身（例如 MuQ-LC 那种独立优化的 onset 头），而不是在解码时补救。
+
 ---
 
 ## 5. 泛化：CCOM-HuQin 零样本迁移（`eval_huqin_zeroshot.py`）

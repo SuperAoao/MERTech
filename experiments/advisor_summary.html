@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IPT 检测：方向调整与进展（2026-12-19）</title>
+<meta name="claude:search" content="一页研究进展简报：乐器演奏技巧（IPT）检测项目的方向调整、NoteHead 方法说明、实验结果对比表、日程与风险。白底简洁排版，几张小表格和要点列表。类似给导师的周报或项目进展摘要。">
 <style>
   :root { --fg:#1f2328; --muted:#656d76; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
           --good:#1a7f37; --bad:#cf222e; --accent:#0969da; }
@@ -11,7 +12,12 @@
     :root { --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --soft:#161b22;
             --good:#3fb950; --bad:#f85149; --accent:#4493f8; }
   }
-  * { box-sizing:border-box; }
+  :root[data-theme=dark] { --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --soft:#161b22;
+          --good:#3fb950; --bad:#f85149; --accent:#4493f8; }
+  :root[data-theme=light] { --fg:#1f2328; --muted:#656d76; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --good:#1a7f37; --bad:#cf222e; --accent:#0969da; }
+  * { box-sizing:border-box; min-width:0; }
+  .tw { overflow-x:auto; }
   body { margin:0; background:var(--bg); color:var(--fg);
          font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
   main { max-width:860px; margin:0 auto; padding:32px 20px 48px; }
@@ -45,13 +51,13 @@
 </div>
 
 <h2>1. 为什么放弃 FPT</h2>
-<table>
+<div class="tw"><table>
   <tr><th rowspan="2">s42，test</th><th colspan="3">Tech99</th><th colspan="3">HuQin</th></tr>
   <tr><th>帧 MA<br>原始</th><th>帧 MA<br>后处理</th><th>事件<br>MA-T</th><th>帧 MA7<br>原始</th><th>帧 MA7<br>后处理</th><th>事件<br>MA7</th></tr>
   <tr><td>Baseline</td><td>81.3</td><td>75.9</td><td>76.3</td><td>78.7</td><td>57.7</td><td>47.5</td></tr>
   <tr><td>FPN</td><td class="best">85.1</td><td>78.4</td><td>81.1</td><td class="worse">75.6</td><td class="worse">54.2</td><td class="worse">46.5</td></tr>
   <tr><td>Baseline + NoteHead</td><td>83.1</td><td class="best">82.0</td><td class="best">83.8</td><td class="best">79.3</td><td class="best">77.0</td><td class="best">70.2</td></tr>
-</table>
+</table></div>
 <ul>
   <li><b>Tech99</b>：FPN 有提升，但主要体现在原始帧指标上。经过官方后处理后，以及在事件指标上，都不如 NoteHead。</li>
   <li><b>HuQin</b>：FPN 三项指标全部低于 baseline，泛化性差。</li>
@@ -67,12 +73,12 @@
 </ul>
 
 <h2>3. NoteHead 主要结果（test，事件 F1）</h2>
-<table>
+<div class="tw"><table>
   <tr><th>方法</th><th>HuQin MA7<br>3 seed 均值</th><th>Tech99 MA-T<br>s42</th></tr>
   <tr><td>Baseline</td><td>41.3<span class="note">（2 seed）</span></td><td>76.3</td></tr>
   <tr><td>Baseline + 音符内投票（免参数，强对照）</td><td>68.5<span class="note">（2 seed）</span></td><td>81.4</td></tr>
   <tr><td><b>Baseline + NoteHead（ours）</b></td><td class="best">70.7 ± 2.0</td><td class="best">83.8</td></tr>
-</table>
+</table></div>
 <p class="note">MA7：HuQin 中 test 事件数 ≥10 的 7 类技法平均。MA-T：Tech99 不含 tremolo 的 6 类平均。所有方法用同一训练协议（2000 epoch，按验证集选 checkpoint）。HuQin 的 NoteHead 三个 seed 分别为 70.2、72.9、69.0；验证集为 61.8 ± 0.2，投票为 60.5。baseline 和投票的 s2027 还在训练。</p>
 <ul>
   <li><b>比 baseline 提升很大</b>：HuQin 事件 MA7 提高 20–38 个点；后处理帧 MA7 从 48–58 提高到 76.0 ± 0.9。</li>
@@ -90,14 +96,14 @@
 </ul>
 
 <h2>5. 接下来的安排</h2>
-<table>
+<div class="tw"><table>
   <tr><th>时间</th><th>内容</th><th>状态</th></tr>
   <tr><td>12-19</td><td>HuQin NoteHead 3 个 seed</td><td><span class="tag done">已完成</span></td></tr>
   <tr><td>12-19 ~ 12-22</td><td>补齐对照和 Tech99：HuQin baseline / 投票 s2027；Tech99 NoteHead 和 baseline 的 s2026、s2027</td><td><span class="tag">进行中</span></td></tr>
   <tr><td>12-20 ~ 12-22</td><td>MuQ-LC + NoteHead：证明换一个 SOTA 骨干也有效。MuQ-LC 的 onset 头更强，也可能缓解 HuQin 的 onset 瓶颈</td><td><span class="tag">待开始</span></td></tr>
   <tr><td>12-22</td><td>看多 seed 结果，决定投 ICME 还是改投 ISMIR</td><td><span class="tag">决策点</span></td></tr>
   <tr><td>12-22 ~ 12-30</td><td>写论文（方法、两个数据集、和投票对比、逐类分析）</td><td><span class="tag">待开始</span></td></tr>
-</table>
+</table></div>
 
 <h2>6. 主要风险</h2>
 <ul>

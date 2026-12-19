@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPT 检测：方向调整与进展（2026-12-19）</title>
+<style>
+  :root { --fg:#1f2328; --muted:#656d76; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --good:#1a7f37; --bad:#cf222e; --accent:#0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --soft:#161b22;
+            --good:#3fb950; --bad:#f85149; --accent:#4493f8; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:32px 20px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .date { color:var(--muted); font-size:13px; margin-bottom:20px; }
+  .tldr { background:var(--soft); border-left:4px solid var(--accent); padding:12px 16px; border-radius:6px; }
+  .tldr p { margin:4px 0; }
+  h2 { font-size:17px; margin:28px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:center; }
+  th { background:var(--soft); font-weight:600; }
+  td:first-child, th:first-child { text-align:left; }
+  .best { font-weight:700; color:var(--good); }
+  .worse { color:var(--bad); }
+  .note { color:var(--muted); font-size:13px; margin:4px 0 0; }
+  ul { margin:6px 0; padding-left:20px; }
+  li { margin:3px 0; }
+  .tag { display:inline-block; font-size:12px; padding:0 6px; border-radius:4px; border:1px solid var(--line); color:var(--muted); }
+  .done { color:var(--good); border-color:var(--good); }
+</style>
+</head>
+<body>
+<main>
+<h1>IPT 检测：方向调整与进展</h1>
+<div class="date">2026-12-19 · Guzheng_Tech99 + CCOM-HuQin · 骨干 MERT-v1-95M</div>
+
+<div class="tldr">
+  <p><b>结论一：</b>FPT/FPN 多尺度结构效果一般，不再作为贡献。</p>
+  <p><b>结论二：</b>主贡献改为 <b>NoteHead</b>：先按 onset 切出音符，再对每个音符整体分类，由它直接决定事件标签。在两个数据集上都赢过 baseline 和免参数的"音符内投票"。</p>
+  <p><b>计划：</b>投 <b>ICME 2027</b>（截止约 12-30）。如果 12-22 多 seed 结果不够稳，改投 ISMIR 2027。</p>
+</div>
+
+<h2>1. 为什么放弃 FPT</h2>
+<table>
+  <tr><th rowspan="2">s42，test</th><th colspan="3">Tech99</th><th colspan="3">HuQin</th></tr>
+  <tr><th>帧 MA<br>原始</th><th>帧 MA<br>后处理</th><th>事件<br>MA-T</th><th>帧 MA7<br>原始</th><th>帧 MA7<br>后处理</th><th>事件<br>MA7</th></tr>
+  <tr><td>Baseline</td><td>81.3</td><td>75.9</td><td>76.3</td><td>78.7</td><td>57.7</td><td>47.5</td></tr>
+  <tr><td>FPN</td><td class="best">85.1</td><td>78.4</td><td>81.1</td><td class="worse">75.6</td><td class="worse">54.2</td><td class="worse">46.5</td></tr>
+  <tr><td>Baseline + NoteHead</td><td>83.1</td><td class="best">82.0</td><td class="best">83.8</td><td class="best">79.3</td><td class="best">77.0</td><td class="best">70.2</td></tr>
+</table>
+<ul>
+  <li><b>Tech99</b>：FPN 有提升，但主要体现在原始帧指标上。经过官方后处理后，以及在事件指标上，都不如 NoteHead。</li>
+  <li><b>HuQin</b>：FPN 三项指标全部低于 baseline，泛化性差。</li>
+  <li>FPN 和 NoteHead 叠加没有进一步提升（Tech99 事件 MA-T 83.2）。所以只保留 NoteHead。</li>
+</ul>
+
+<h2>2. NoteHead 主要结果（test，事件 F1）</h2>
+<table>
+  <tr><th>方法</th><th>HuQin MA7<br>s42 / s2026</th><th>Tech99 MA-T<br>s42</th></tr>
+  <tr><td>Baseline</td><td>47.5 / 35.1</td><td>76.3</td></tr>
+  <tr><td>Baseline + 音符内投票（免参数，强对照）</td><td>68.7 / 68.3</td><td>81.4</td></tr>
+  <tr><td><b>Baseline + NoteHead（ours）</b></td><td class="best">70.2 / 72.9</td><td class="best">83.8</td></tr>
+</table>
+<p class="note">MA7：HuQin 中 test 事件数 ≥10 的 7 类技法平均。MA-T：Tech99 不含 tremolo 的 6 类平均。所有方法用同一训练协议（2000 epoch，按验证集选 checkpoint）。</p>
+<ul>
+  <li><b>比 baseline 提升很大</b>：HuQin 事件 MA7 提高 20–38 个点；后处理帧 MA7 从 48–58 提高到 75–77。</li>
+  <li><b>比免参数投票也更好</b>：HuQin 高 1.5–4.6，Tech99 高 2.4，验证集方向一致。说明收益不只是"在音符内取平均"。</li>
+  <li><b>关键发现</b>：同一个 NoteHead，如果只是按门控把音符判断加到帧输出上，反而不如投票；让音符判断直接决定事件标签后才超过投票。</li>
+  <li>额外参数量很小，训练成本和 baseline 一样。</li>
+</ul>
+
+<h2>3. 其他进展</h2>
+<ul>
+  <li><b>MERTech 复现</b>：后处理帧 F1 MI / MA 为 89.9 / 80.9，原文 90.0 / 80.4。</li>
+  <li><b>MuQ-LC（SOTA）复现</b>：帧 MA 88.3，原文约 87.9；事件 MA 75.1，原文 81.1，仍有差距。</li>
+  <li><b>算力</b>：新增 8GPU 服务器两张 3090，实验速度约提高到 3 倍。</li>
+</ul>
+
+<h2>4. 接下来的安排</h2>
+<table>
+  <tr><th>时间</th><th>内容</th><th>状态</th></tr>
+  <tr><td>12-19 ~ 12-21</td><td>补齐 3 个 seed：HuQin s2027；Tech99 NoteHead / baseline 的 s2026 和 s2027</td><td><span class="tag">进行中</span></td></tr>
+  <tr><td>12-20 ~ 12-22</td><td>MuQ-LC + NoteHead：证明换一个 SOTA 骨干也有效</td><td><span class="tag">待开始</span></td></tr>
+  <tr><td>12-22</td><td>看多 seed 结果，决定投 ICME 还是改投 ISMIR</td><td><span class="tag">决策点</span></td></tr>
+  <tr><td>12-22 ~ 12-30</td><td>写论文（方法、两个数据集、和投票对比、逐类分析）</td><td><span class="tag">待开始</span></td></tr>
+</table>
+
+<h2>5. 主要风险</h2>
+<ul>
+  <li>NoteHead 相对投票的优势只有 +1.5 ~ +4.6，目前只有 1–2 个 seed，需要 3 个 seed 确认。</li>
+  <li>在 Tech99 上，FPN 加投票的事件 MA-T 为 84.7，略高于 NoteHead 的 83.8。审稿人可能会追问，需要用多 seed 结果说明。</li>
+  <li>HuQin 测试集较小，个别类别（Pizz、PaoG）检测仍为 0。</li>
+  <li>在音符内做池化分类的结构本身不新。论文要把重点放在"由音符判断决定事件，并和免参数投票系统对比"上。</li>
+</ul>
+</main>
+</body>
+</html>

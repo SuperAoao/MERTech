@@ -377,9 +377,40 @@ baseline 各类 frame / event F1：Normal 88.7 / 68.7、Vibrato 92.4 / 59.1、UP
 | s2027 | 670 | 87.0 / 59.7 / 79.3 | 84.6 / 57.0 / 75.6 | 80.5 / 48.3 / 69.0 | 80.4 / 80.8 | 72.2 / 44.6 / 61.7 |
 | **3 seed 均值 ± 标准差** | | 87.0 / 60.3 / 79.2 ± 0.2 | 84.2 / 57.9 / 76.0 ± 0.9 | 80.6 / 51.1 / **70.7 ± 2.0** | | 72.0 / 47.3 / **61.8 ± 0.2** |
 
-s2027 的 Tremolo event 只有 33.3（s42 42.1，s2026 57.1），DianG 为 0，是 MA7 偏低的主因。同 seed 的 baseline s2027 还在本机训练，投票对照随后补上。
+s2027 的 Tremolo event 只有 33.3（s42 42.1，s2026 57.1），DianG 为 0，是 MA7 偏低的主因。
 
-和同 seed 的 baseline + 投票比，event MA7 test / val：s42 +1.5 / +0.9，s2026 +4.6 / +1.7。两个 seed 的平均：test 71.6 对 68.5（+3.1），val 61.8 对 60.5（+1.3）。
+**HuQin baseline s2027（12-20，本机，huqin_lrfix）**：best 第 990 个 epoch。test：
+
+| test | MI | MA10 | MA7 | P / R |
+|---|---|---|---|---|
+| frame 原始 | 87.0 | 59.1 | 78.7 | 88.8 / 84.9 |
+| frame PP | 76.2 | 47.0 | 62.2 | 89.8 / 66.2 |
+| event | 74.3 | 41.0 | 58.6 | 77.2 / 71.8 |
+
+event per-class F1：Normal 80.4、Vibrato 70.9、UPort 58.3、DPort 54.8、Trill 69.6、DTG 68.1、Tremolo 8.3、Pizz / DianG / PaoG 0。不投票的 baseline 三个 seed 的 event MA7 为 47.5 / 35.1 / 58.6（均值 47.1），波动很大。
+
+投票（`analyze_note_voting.py`，`experiments/analysis/note_voting_huqin_base_s2027_{test,validation}.json`），event MI / MA10 / MA7：
+
+| 变体 | test | val |
+|---|---|---|
+| none | 74.3 / 41.0 / 58.6 | 67.0 / 44.0 / 55.3 |
+| seg_all（Li 2022 式） | 79.0 / 43.7 / 62.4 | 71.1 / 43.5 / 56.3 |
+| onset_only | 79.4 / 47.3 / **67.5** | 72.5 / 49.7 / **61.3** |
+
+onset_only 的 test event per-class：Normal 84.0、Vibrato 77.5、UPort 66.3、DPort 66.6、Trill 79.0、DTG 69.7、Tremolo 29.6。
+
+**3 seed 对照（event MA7，均值 ± 标准差）**：
+
+| | test | val |
+|---|---|---|
+| baseline | 47.1 ± 11.8 | — |
+| baseline + 投票（onset_only） | 68.2 ± 0.6（68.7 / 68.3 / 67.5） | 60.8 ± 0.8（61.1 / 59.9 / 61.3） |
+| **NoteHead note_or** | **70.7 ± 2.0**（70.2 / 72.9 / 69.0） | **61.8 ± 0.2**（62.0 / 61.6 / 61.7） |
+| 差值（同 seed 配对） | +2.5（+1.5 / +4.6 / +1.5） | +1.0（+0.9 / +1.7 / +0.4） |
+| 配对 t 检验（df = 2） | t = 2.45，p ≈ 0.13 | t = 2.64，p ≈ 0.12 |
+
+- 三个 seed 在 test 和 val 上都是 NoteHead 更高，方向一致，但 3 个 seed 的配对 t 检验不显著（p ≈ 0.12–0.13）。
+- 要给出显著性，可以改用按曲目的配对 bootstrap（同一 test 曲目上比较两种方法），样本量比 seed 大得多。
 
 - note_or 和 note 的训练完全相同，判定方式只在推理时起作用。s2026 两者选到同一个 epoch（270），test event 与判定诊断的结果完全一致（80.7 / 53.0 / 72.9）。s42 因为在不同机器上训练，选到第 560 个 epoch（note 是第 285 个）。
 - 按 val event MA7 看，最好的 epoch 是第 606 个（s42，64.6）和第 386 个（s2026，64.2），都比按 frame MI 选出的 epoch 高 2–3 个点。

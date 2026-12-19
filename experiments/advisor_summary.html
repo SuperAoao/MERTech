@@ -58,43 +58,53 @@
   <li>FPN 和 NoteHead 叠加没有进一步提升（Tech99 事件 MA-T 83.2）。所以只保留 NoteHead。</li>
 </ul>
 
-<h2>2. NoteHead 主要结果（test，事件 F1）</h2>
-<table>
-  <tr><th>方法</th><th>HuQin MA7<br>s42 / s2026</th><th>Tech99 MA-T<br>s42</th></tr>
-  <tr><td>Baseline</td><td>47.5 / 35.1</td><td>76.3</td></tr>
-  <tr><td>Baseline + 音符内投票（免参数，强对照）</td><td>68.7 / 68.3</td><td>81.4</td></tr>
-  <tr><td><b>Baseline + NoteHead（ours）</b></td><td class="best">70.2 / 72.9</td><td class="best">83.8</td></tr>
-</table>
-<p class="note">MA7：HuQin 中 test 事件数 ≥10 的 7 类技法平均。MA-T：Tech99 不含 tremolo 的 6 类平均。所有方法用同一训练协议（2000 epoch，按验证集选 checkpoint）。</p>
+<h2>2. NoteHead 是什么</h2>
 <ul>
-  <li><b>比 baseline 提升很大</b>：HuQin 事件 MA7 提高 20–38 个点；后处理帧 MA7 从 48–58 提高到 75–77。</li>
-  <li><b>比免参数投票也更好</b>：HuQin 高 1.5–4.6，Tech99 高 2.4，验证集方向一致。说明收益不只是"在音符内取平均"。</li>
+  <li><b>问题</b>：帧级模型在技巧事件附近的预测不稳定，而现有 decoder 只读 onset 附近几帧来定这个事件是什么技巧，容易判错。</li>
+  <li><b>思路</b>：很多技巧要看整个音符的演变才能分辨（揉弦的周期摆动、滑音的走向、颤音的持续时长）。</li>
+  <li><b>做法</b>：用 onset 把音频切成音符，对每个音符内的特征做注意力池化，再加上音符时长，分类一次。由这个音符级判断直接决定事件标签；帧级细节仍交给帧分类头。</li>
+  <li><b>和已有工作的区别</b>：Li et al. (ISMIR 2022) 在每个音符内对帧概率求和、取最大的类别，规则固定、单标签，并且在拼接的孤立技巧片段上评测。我们改成可学习的音符级判断，处理多标签任务，在完整曲目上评测。</li>
+</ul>
+
+<h2>3. NoteHead 主要结果（test，事件 F1）</h2>
+<table>
+  <tr><th>方法</th><th>HuQin MA7<br>3 seed 均值</th><th>Tech99 MA-T<br>s42</th></tr>
+  <tr><td>Baseline</td><td>41.3<span class="note">（2 seed）</span></td><td>76.3</td></tr>
+  <tr><td>Baseline + 音符内投票（免参数，强对照）</td><td>68.5<span class="note">（2 seed）</span></td><td>81.4</td></tr>
+  <tr><td><b>Baseline + NoteHead（ours）</b></td><td class="best">70.7 ± 2.0</td><td class="best">83.8</td></tr>
+</table>
+<p class="note">MA7：HuQin 中 test 事件数 ≥10 的 7 类技法平均。MA-T：Tech99 不含 tremolo 的 6 类平均。所有方法用同一训练协议（2000 epoch，按验证集选 checkpoint）。HuQin 的 NoteHead 三个 seed 分别为 70.2、72.9、69.0；验证集为 61.8 ± 0.2，投票为 60.5。baseline 和投票的 s2027 还在训练。</p>
+<ul>
+  <li><b>比 baseline 提升很大</b>：HuQin 事件 MA7 提高 20–38 个点；后处理帧 MA7 从 48–58 提高到 76.0 ± 0.9。</li>
+  <li><b>比免参数投票也更好</b>：HuQin 平均高约 2 个点，Tech99 高 2.4，验证集方向一致。说明收益不只是"在音符内取平均"。</li>
   <li><b>关键发现</b>：同一个 NoteHead，如果只是按门控把音符判断加到帧输出上，反而不如投票；让音符判断直接决定事件标签后才超过投票。</li>
+  <li><b>瓶颈在 onset</b>：把预测 onset 换成标注 onset，HuQin 事件 MA7 能再提高 9–12 个点。在解码时用帧去补漏检的 onset 没有效果。</li>
   <li>额外参数量很小，训练成本和 baseline 一样。</li>
 </ul>
 
-<h2>3. 其他进展</h2>
+<h2>4. 其他进展</h2>
 <ul>
   <li><b>MERTech 复现</b>：后处理帧 F1 MI / MA 为 89.9 / 80.9，原文 90.0 / 80.4。</li>
   <li><b>MuQ-LC（SOTA）复现</b>：帧 MA 88.3，原文约 87.9；事件 MA 75.1，原文 81.1，仍有差距。</li>
   <li><b>算力</b>：新增 8GPU 服务器两张 3090，实验速度约提高到 3 倍。</li>
 </ul>
 
-<h2>4. 接下来的安排</h2>
+<h2>5. 接下来的安排</h2>
 <table>
   <tr><th>时间</th><th>内容</th><th>状态</th></tr>
-  <tr><td>12-19 ~ 12-21</td><td>补齐 3 个 seed：HuQin s2027；Tech99 NoteHead / baseline 的 s2026 和 s2027</td><td><span class="tag">进行中</span></td></tr>
-  <tr><td>12-20 ~ 12-22</td><td>MuQ-LC + NoteHead：证明换一个 SOTA 骨干也有效</td><td><span class="tag">待开始</span></td></tr>
+  <tr><td>12-19</td><td>HuQin NoteHead 3 个 seed</td><td><span class="tag done">已完成</span></td></tr>
+  <tr><td>12-19 ~ 12-22</td><td>补齐对照和 Tech99：HuQin baseline / 投票 s2027；Tech99 NoteHead 和 baseline 的 s2026、s2027</td><td><span class="tag">进行中</span></td></tr>
+  <tr><td>12-20 ~ 12-22</td><td>MuQ-LC + NoteHead：证明换一个 SOTA 骨干也有效。MuQ-LC 的 onset 头更强，也可能缓解 HuQin 的 onset 瓶颈</td><td><span class="tag">待开始</span></td></tr>
   <tr><td>12-22</td><td>看多 seed 结果，决定投 ICME 还是改投 ISMIR</td><td><span class="tag">决策点</span></td></tr>
   <tr><td>12-22 ~ 12-30</td><td>写论文（方法、两个数据集、和投票对比、逐类分析）</td><td><span class="tag">待开始</span></td></tr>
 </table>
 
-<h2>5. 主要风险</h2>
+<h2>6. 主要风险</h2>
 <ul>
-  <li>NoteHead 相对投票的优势只有 +1.5 ~ +4.6，目前只有 1–2 个 seed，需要 3 个 seed 确认。</li>
+  <li>NoteHead 相对投票的优势不大（HuQin 约 +2，seed 间标准差 2.0），需要等投票对照的 3 个 seed 补齐后做显著性检验。</li>
   <li>在 Tech99 上，FPN 加投票的事件 MA-T 为 84.7，略高于 NoteHead 的 83.8。审稿人可能会追问，需要用多 seed 结果说明。</li>
   <li>HuQin 测试集较小，个别类别（Pizz、PaoG）检测仍为 0。</li>
-  <li>在音符内做池化分类的结构本身不新。论文要把重点放在"由音符判断决定事件，并和免参数投票系统对比"上。</li>
+  <li>"按 onset 切音符再分类"已有先例（Li et al. 2022）。论文要把重点放在"可学习的音符级判断取代手工融合，以及判断如何进入输出是关键"上。</li>
 </ul>
 </main>
 </body>

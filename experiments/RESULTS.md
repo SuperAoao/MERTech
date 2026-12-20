@@ -421,6 +421,18 @@ onset_only 的 test event per-class：Normal 84.0、Vibrato 77.5、UPort 66.3、
 
 **Tech99 note_or 完整协议 s42（12-19，本机）**：best 第 1325 个 epoch（与 note s42 相同）。test frame 原始 MI / MA / MA-T 91.0 / 83.1 / 81.8，PP 90.7 / 82.0 / 80.6，event 92.1 / 77.6 / 83.8（P / R 92.2 / 92.0），与判定诊断完全一致。同机同 seed 时 note_or 与 note 训练相同，所以以后只需训练 note、两种判定都评测。Tech99 上 note_or（83.8）≈ note 门控相加（84.0）≈ baseline + 投票（s42 83.5，3 seed 均值 82.9）。
 
+**Tech99 note_or s2026（12-20，本机）**：best 第 950 个 epoch。test：
+
+| test | MI | MA | MA-T | P / R |
+|---|---|---|---|---|
+| frame 原始 | 91.1 | 81.3 | 80.0 | 92.2 / 89.6 |
+| frame PP | 90.5 | 78.8 | 78.5 | 93.0 / 88.2 |
+| event | 92.1 | 72.7 | 80.9 | 92.3 / 91.9 |
+
+- event per-class：vibrato 84.3、plucks 96.0、UP 88.1、DP 82.8、glissando 93.3、tremolo 23.5、PN 40.7。frame 原始 per-class：84.1 / 95.4 / 86.6 / 82.3 / 92.6 / 88.9 / 38.8。
+- val event MI / MA / MA-T：91.8 / 72.4 / 82.7（s42 为 84.2）。
+- test event MA-T 比 s42 低 2.9（80.9 对 83.8），主要是 PN（40.7）。同 seed 的 baseline + 投票要等 8GPU 的 Tech99 baseline s2026。
+
 **Tech99 baseline 同协议 s42（`paper_repro_lrfix`，12-19，best 第 990 个 epoch，test）**：frame 原始 MI / MA / MA-T 90.3 / 81.3 / 79.4，PP 89.2 / 75.9 / 74.5，event 91.0 / 70.9 / 76.3（P / R 91.7 / 90.2）。投票后 event test 91.7 / 76.2 / 81.4，val 92.0 / 74.1 / 81.5（不投票的 val 为 91.8 / 72.2 / 82.1）。和同协议的 baseline + 投票比，note_or 的 MA-T test 高 2.4（83.8 对 81.4），val 高 2.7（84.2 对 81.5）。之前说 Tech99 上持平，比的是旧 `paper_repro` 协议的 baseline，不是同协议的对照。
 
 - baseline 的 event 对 seed 很敏感：未投票时 test MA7 s42 为 47.5，s2026 为 35.1。但投票后两个 seed 接近（68.7 / 68.3），说明差别主要在 onset 后处理。

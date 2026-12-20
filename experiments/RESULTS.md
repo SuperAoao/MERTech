@@ -412,6 +412,10 @@ onset_only 的 test event per-class：Normal 84.0、Vibrato 77.5、UPort 66.3、
 - 三个 seed 在 test 和 val 上都是 NoteHead 更高，方向一致，但 3 个 seed 的配对 t 检验不显著（p ≈ 0.12–0.13）。
 - 要给出显著性，可以改用按曲目的配对 bootstrap（同一 test 曲目上比较两种方法），样本量比 seed 大得多。
 
+**按曲目配对 bootstrap（12-20，`scripts/bootstrap_note_vs_vote.py`，初步）**：HuQin test 只有 9 首曲目。对每个 chunk、每类统计 event TP / 参考数 / 预测数，按曲目求和后有放回重采样 9 首曲目（10000 次以内），各 seed 用同一组重采样，统计量是 seed 平均的 event MA7 差值（note_or − 投票）。全样本复现：投票 s2026 68.3、s42 68.7，note_or s2026 72.9，和之前的结果一致。
+- 初步（2000 次，s2026 + s42；s42 的 NoteHead 用的是本机 note s42 的 best_e_285，note_or 判定下为 72.3，不是 8GPU 上报告的 note_or s42 第 560 个 epoch 的 70.2）：差值 +4.1，95% CI [−0.3, +6.6]，单侧 p = 0.033，双侧 p = 0.066。
+- 只有 9 首曲目，percentile 区间偏窄、结论要保守。正式版本等 8GPU 补传 note_or s42 / s2027 的 best_e_*，以及 s2028、s2029 跑完后，用 5 个 seed 重跑。
+
 - note_or 和 note 的训练完全相同，判定方式只在推理时起作用。s2026 两者选到同一个 epoch（270），test event 与判定诊断的结果完全一致（80.7 / 53.0 / 72.9）。s42 因为在不同机器上训练，选到第 560 个 epoch（note 是第 285 个）。
 - 按 val event MA7 看，最好的 epoch 是第 606 个（s42，64.6）和第 386 个（s2026，64.2），都比按 frame MI 选出的 epoch 高 2–3 个点。
 

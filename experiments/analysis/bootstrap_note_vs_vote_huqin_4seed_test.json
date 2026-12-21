@@ -1,0 +1,67 @@
+{
+  "unit": "track",
+  "split": "test",
+  "n_tracks": 12,
+  "n_boot": 10000,
+  "seeds": [
+    "42",
+    "2026",
+    "2027",
+    "2028"
+  ],
+  "per_seed": {
+    "42": {
+      "vote": 0.6871292664158942,
+      "note_or": 0.7016742543274815
+    },
+    "2026": {
+      "vote": 0.6834524002126242,
+      "note_or": 0.7291496487025126
+    },
+    "2027": {
+      "vote": 0.6751831573259387,
+      "note_or": 0.6903602431940443
+    },
+    "2028": {
+      "vote": 0.7227773934853321,
+      "note_or": 0.7018955279056606
+    }
+  },
+  "diff_mean_seeds": 0.013634364172477459,
+  "ci95": [
+    -0.0002642930591450139,
+    0.06745327637851557
+  ],
+  "p_one_sided": 0.0274,
+  "p_two_sided": 0.0548,
+  "per_seed_ci95": {
+    "42": [
+      -0.003831250473956185,
+      0.044293109556845345
+    ],
+    "2026": [
+      0.009537776874162253,
+      0.0722597507919
+    ],
+    "2027": [
+      -0.014541828732464845,
+      0.17383678822039306
+    ],
+    "2028": [
+      -0.039243253873818856,
+      0.013988489763408728
+    ]
+  },
+  "per_seed_p_one_sided": {
+    "42": 0.0709,
+    "2026": 0.0067,
+    "2027": 0.1784,
+    "2028": 0.8343
+  },
+  "pairs": [
+    "42:runs/huqin/huqin_lrfix/mertech_baseline_s42:best_e_295:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s42:best_e_560",
+    "2026:runs/huqin/huqin_lrfix/mertech_baseline_s2026:best_e_170:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2026:best_e_270",
+    "2027:runs/huqin/huqin_lrfix/mertech_baseline_s2027:best_e_990:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2027:best_e_670",
+    "2028:runs/huqin/huqin_lrfix/mertech_baseline_s2028:best_e_195:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2028:best_e_420"
+  ]
+}

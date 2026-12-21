@@ -413,9 +413,19 @@ onset_only 的 test event per-class：Normal 84.0、Vibrato 77.5、UPort 66.3、
 - 三个 seed 在 test 和 val 上都是 NoteHead 更高，方向一致，但 3 个 seed 的配对 t 检验不显著（p ≈ 0.12–0.13）。
 - 要给出显著性，可以改用按曲目的配对 bootstrap（同一 test 曲目上比较两种方法），样本量比 seed 大得多。
 
-**按曲目配对 bootstrap（12-20，`scripts/bootstrap_note_vs_vote.py`，初步）**：HuQin test 只有 9 首曲目。对每个 chunk、每类统计 event TP / 参考数 / 预测数，按曲目求和后有放回重采样 9 首曲目（10000 次以内），各 seed 用同一组重采样，统计量是 seed 平均的 event MA7 差值（note_or − 投票）。全样本复现：投票 s2026 68.3、s42 68.7，note_or s2026 72.9，和之前的结果一致。
-- 初步（2000 次，s2026 + s42；s42 的 NoteHead 用的是本机 note s42 的 best_e_285，note_or 判定下为 72.3，不是 8GPU 上报告的 note_or s42 第 560 个 epoch 的 70.2）：差值 +4.1，95% CI [−0.3, +6.6]，单侧 p = 0.033，双侧 p = 0.066。
-- 只有 9 首曲目，percentile 区间偏窄、结论要保守。正式版本等 8GPU 补传 note_or s42 / s2027 的 best_e_*，以及 s2028、s2029 跑完后，用 5 个 seed 重跑。
+**按曲目配对 bootstrap（`scripts/bootstrap_note_vs_vote.py`）**：对每个 chunk、每类统计 event TP / 参考数 / 预测数，按曲目求和后有放回重采样曲目（10000 次），各 seed 用同一组重采样，统计量是 seed 平均的 event MA7 差值（note_or − onset_only 投票）。HuQin test 12 首、validation 9 首。
+- **更正**：12-20 记录的初步结果（+4.1，p = 0.033）实际是按 chunk（216 个）重采样的：脚本当时没切到 HuQin 配置，退回了 chunk 级，而且 s42 用的是本机 note 的 checkpoint。chunk 级会低估方差，那组数字作废。
+- **4 个 seed（12-21，s42 / s2026 / s2027 / s2028，都用报告的 checkpoint：baseline best_e_295 / 170 / 990 / 195，note_or best_e_560 / 270 / 670 / 420）**：
+
+| | s42 | s2026 | s2027 | s2028 | 均值差 | 95% CI | 单侧 p |
+|---|---|---|---|---|---|---|---|
+| test 投票 / note_or | 68.7 / 70.2 | 68.3 / 72.9 | 67.5 / 69.0 | **72.3 / 70.2** | +1.4 | [−0.0, +6.8] | 0.027 |
+| val 投票 / note_or | 61.1 / 62.0 | 59.9 / 61.1 | 61.3 / 61.8 | 63.2 / 65.8 | +1.4 | [−2.4, +6.1] | 0.33 |
+
+- s2028 在 test 上投票反而更高（72.3 对 70.2）。4 个 seed 的平均差值从 3 个 seed 时的 +2.5 降到 +1.4；按曲目 bootstrap 只有 test 单侧勉强显著，val 不显著。**结论：HuQin 上 NoteHead 和强投票基本持平，略好但不稳健，不能作为主要卖点。**
+- HuQin baseline s2028 / s2029（8GPU，best_e_195 / 295）test event MI / MA10 / MA7：不投票 51.4 / 28.9 / 41.3、62.2 / 30.8 / 44.0；onset_only 投票 80.0 / 55.0 / 72.3、80.0 / 49.6 / 70.8；val 投票 MA7 63.2、62.5。frame 原始 MI / MA10 / MA7：87.1 / 62.2 / 79.9、87.2 / 59.0 / 78.3；frame PP：54.8 / 35.9 / 49.5（P / R 90.2 / 39.3）、65.7 / 40.7 / 53.1（90.2 / 51.7）。
+- Tech99 baseline s2026 / s2027（8GPU，best_e_895 / 730）test：frame 原始 MI / MA / MA-T 91.4 / 80.7 / 78.8、91.5 / 83.9 / 82.4；PP 90.4 / 75.3 / 73.6（P / R 93.2 / 87.8）、90.2 / 80.2 / 78.2（93.9 / 86.9）；event 91.9 / 70.8 / 76.2、91.8 / 74.4 / 79.8（P / R 92.1 / 91.7、92.5 / 91.2）。onset_only 投票后 event MA-T：test 80.1、82.5，val 82.8、82.8。Tech99 同 seed 对照（test / val event MA-T）：s42 note_or 83.8 / 84.2 对投票 81.4 / 81.5；s2026 note_or 80.9 / 82.7 对投票 80.1 / 82.8。
+- 投票结果文件：`experiments/analysis/note_voting_huqin_base_s{2028,2029}_{test,validation}.json`；bootstrap：`experiments/analysis/bootstrap_note_vs_vote_huqin_4seed_{test,validation}.json`。
 
 - note_or 和 note 的训练完全相同，判定方式只在推理时起作用。s2026 两者选到同一个 epoch（270），test event 与判定诊断的结果完全一致（80.7 / 53.0 / 72.9）。s42 因为在不同机器上训练，选到第 560 个 epoch（note 是第 285 个）。
 - 按 val event MA7 看，最好的 epoch 是第 606 个（s42，64.6）和第 386 个（s2026，64.2），都比按 frame MI 选出的 epoch 高 2–3 个点。
@@ -456,3 +466,21 @@ onset_only 的 test event per-class：Normal 84.0、Vibrato 77.5、UPort 66.3、
    - frame 指标同时报告原始口径和 PP 口径；
    - 让 test.py 生成的报告直接输出 PP 口径的 frame MA（目前只能从 `prepost` 字段算出来）。
 5. 可选：在 HuQin 上训练和评估，检验同领域切分下 NoteHead 是否有效；或者针对 PN 和 DP 做按类别的片段重采样。
+
+
+### 4.11 MuQ-LC + NoteHead（12-21，post hoc，`muqlc/note_head.py`）
+
+在冻结的 MuQ-LC 编码器（B1 best，18 s 窗口、6 s 步长，重叠窗口取平均得到逐帧 1024 维特征）上训练 NoteHead（结构同 MERT 版：attention + mean + max 池化 + log 长度，hidden 256）。训练用标注 onset 切出的音符（音符长度上限 3 s），40 个 epoch，AdamW lr 1e-3，按 validation event MA 选 epoch。解码时 onset 侧完全沿用 MuQ-LC 自己的 onset 峰值 + NMS（decoder.json），只把每类的接受规则（Eq. 18–20 的窗口比较）换成"NoteHead 概率 ≥ η'_c"，η'_c 在 validation 上逐类调。另加一个免训练的对照：音符内 seg_active 投票（同一组候选 onset，阈值同样在 validation 上调）。指标用 MuQ-LC 自己的 event 口径（25 Hz，50 ms，逐类一对一）。训练很快：每个 epoch 约 1 秒，整次约 1 分钟。
+
+s42（MuQ-LC 复现 run，best 第 25 个 epoch），event MI / MA / MA-T：
+
+| | val | test |
+|---|---|---|
+| MuQ-LC 解码器 | 93.3 / 81.2 / 82.1 | 91.7 / 75.1 / 81.6 |
+| + 音符内投票 | 94.4 / 83.9 / 85.4 | 93.3 / 77.1 / 84.0 |
+| **+ NoteHead** | 94.3 / 84.5 / 85.3 | **94.1 / 79.3 / 87.4** |
+
+- test per-class（解码器 → NoteHead）：vibrato 86.1 → 89.9，plucks 96.4 → 98.0，UP 91.3 → 94.0，DP 87.5 → 93.3，glissando 69.1 → 71.7，tremolo 35.7 → 30.8，PN 59.4 → 77.1。
+- 换掉 MuQ-LC 的规则解码器后 test event MA 提高 4.2，PN 提高 17.7；比投票高 2.2。但 val 上 NoteHead 和投票只差 0.6，需要多 seed 确认。
+- 原文 MuQ-LC event MA 81.06（3 seed）；我们复现的解码器只有 75.1，加 NoteHead 后 79.3。
+- 正在本机跑 MuQ-LC s2026、s2027（`runs/guzheng/muqlc_repro/{B0,B1,onset}_s{seed}`），之后对每个 seed 做同样的 NoteHead 和投票对照。

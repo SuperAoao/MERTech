@@ -55,13 +55,12 @@ def chunk_counts(p, y, onset, y_on):
     return out
 
 
-def track_ids_of_chunks(split, n_chunks):
-    import config as config_mod
-    from experiment_config import _is_huqin_dataset
-    if not _is_huqin_dataset(config_mod.DATASET):
+def track_ids_of_chunks(split, n_chunks, names):
+    if "Normal" not in names:
         return np.arange(n_chunks)  # Tech99: fall back to chunk-level resampling
+    from config_huqin import SPLIT_FILE
     from load_data_huqin import load_huqin_tracks
-    meta = json.loads((ROOT / config_mod.SPLIT_FILE).read_text())
+    meta = json.loads((ROOT / SPLIT_FILE).read_text())
     key = {"test": "test_tracks", "validation": "validation_tracks"}[split]
     ids = []
     for k, tid in enumerate(meta[key]):
@@ -107,7 +106,7 @@ def main():
         seed, br, bk, nr, nk = spec.split(":")
         v, n, names = method_counts(br, bk, nr, nk, a.split)
         if tid is None:
-            tid = track_ids_of_chunks(a.split, len(v))
+            tid = track_ids_of_chunks(a.split, len(v), names)
             sub = [names.index(c) for c in (nd.HUQIN_MA7 if "Normal" in names else [x for x in names if x != "tremolo"])]
         T = tid.max() + 1
         vt = np.stack([v[tid == k].sum(0) for k in range(T)])  # [tracks, C, 3]
@@ -126,7 +125,7 @@ def main():
     d = d_seed.mean(1)
     obs = float(np.mean([per_seed[s]["note_or"] - per_seed[s]["vote"] for s in per_seed]))
     res = dict(
-        split=a.split, n_tracks=int(T), n_boot=a.n, seeds=list(per_seed), per_seed=per_seed,
+        unit="track" if T < len(v) else "chunk", split=a.split, n_tracks=int(T), n_boot=a.n, seeds=list(per_seed), per_seed=per_seed,
         diff_mean_seeds=obs, ci95=[float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))],
         p_one_sided=float((d <= 0).mean()), p_two_sided=float(min(1.0, 2 * (d <= 0).mean())),
         per_seed_ci95={s: [float(np.percentile(d_seed[:, i], 2.5)), float(np.percentile(d_seed[:, i], 97.5))]

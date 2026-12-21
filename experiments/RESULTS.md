@@ -483,4 +483,5 @@ s42（MuQ-LC 复现 run，best 第 25 个 epoch），event MI / MA / MA-T：
 - test per-class（解码器 → NoteHead）：vibrato 86.1 → 89.9，plucks 96.4 → 98.0，UP 91.3 → 94.0，DP 87.5 → 93.3，glissando 69.1 → 71.7，tremolo 35.7 → 30.8，PN 59.4 → 77.1。
 - 换掉 MuQ-LC 的规则解码器后 test event MA 提高 4.2，PN 提高 17.7；比投票高 2.2。但 val 上 NoteHead 和投票只差 0.6，需要多 seed 确认。
 - 原文 MuQ-LC event MA 81.06（3 seed）；我们复现的解码器只有 75.1，加 NoteHead 后 79.3。
-- 正在本机跑 MuQ-LC s2026、s2027（`runs/guzheng/muqlc_repro/{B0,B1,onset}_s{seed}`），之后对每个 seed 做同样的 NoteHead 和投票对照。
+- **seed 计划（12-21 预先确定，全部报告）**：MuQ-LC 原文用 42 / 123 / 3407（Sec. 4.2，共用同一个任务适配初始化，只在 B1 续训时换 seed）。我们按原文做法共用 B0_s42，跑 42、123、3407，再加 2026、2027 补到 5 个 seed。每个 seed 跑完自动接 NoteHead 和投票对照（`muqlc/run_all.sh`，B0_INIT）。12-21 先开的 s2026 用的是它自己的 B0，与原文不一致，已中止，目录改名为 `_aborted_*`。
+- 全部实验统一 5 个 seed：MERT（HuQin、Tech99）用 42 / 2026 / 2027 / 2028 / 2029，MuQ-LC 用 42 / 123 / 3407 / 2026 / 2027。

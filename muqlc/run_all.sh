@@ -31,10 +31,19 @@ run_stage() {  # name dir cmd...
 }
 
 B0="$ROOT/B0_s$SEED"; B1="$ROOT/B1_s$SEED"; ON="$ROOT/onset_s$SEED"
-run_stage B0 "$B0" "$PY" -u muqlc/train_activity.py --stage B0 --K 1 --seed "$SEED" --out "$B0" --resume
-run_stage B1 "$B1" "$PY" -u muqlc/train_activity.py --stage B1 --K 6 --seed "$SEED" --init "$B0/best.pt" --out "$B1" --resume
+# Paper protocol (Sec. 4.2): seeds 42 / 123 / 3407 are "paired continuation runs ... using the common
+# task-adapted initialization" -> set B0_INIT=<shared B0 best.pt> to skip B0 and start B1 from it.
+if [ -n "${B0_INIT:-}" ]; then
+  B0_CK="$B0_INIT"; log "B0 shared init $B0_CK"
+else
+  run_stage B0 "$B0" "$PY" -u muqlc/train_activity.py --stage B0 --K 1 --seed "$SEED" --out "$B0" --resume
+  B0_CK="$B0/best.pt"
+fi
+run_stage B1 "$B1" "$PY" -u muqlc/train_activity.py --stage B1 --K 6 --seed "$SEED" --init "$B0_CK" --out "$B1" --resume
 run_stage onset "$ON" "$PY" -u muqlc/train_onset.py --b1 "$B1/best.pt" --seed "$SEED" --out "$ON"
 log "START eval"
 "$PY" -u muqlc/evaluate.py --root "$ROOT" --seed "$SEED" 2>&1 | tee -a "$ROOT/eval_s$SEED.log"
 log "DONE eval"
-log "PIPELINE_DONE"
+log "PIPELINE_DONE s$SEED"
+"$PY" -u muqlc/note_head.py --run "$ON" --seed "$SEED" 2>&1 | tee -a "$ROOT/note_head_s$SEED.log"
+log "NOTEHEAD_DONE s$SEED"

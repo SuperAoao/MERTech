@@ -230,10 +230,11 @@ def cmd_diag(args):
 # ------------------------------------------------------------------ model
 
 class NoteNet(nn.Module):
-    def __init__(self, d_feat, n_cls, n_pitch, use_feat, use_pitch, use_ctx, hidden=128, dropout=0.2):
+    def __init__(self, d_feat, n_cls, n_pitch, use_feat, use_pitch, use_ctx, hidden=128, dropout=0.2,
+                 use_vote=True):
         super().__init__()
-        self.use_feat, self.use_pitch, self.use_ctx = use_feat, use_pitch, use_ctx
-        d_in = n_cls  # vote vector (as logits)
+        self.use_feat, self.use_pitch, self.use_ctx, self.use_vote = use_feat, use_pitch, use_ctx, use_vote
+        d_in = n_cls if use_vote else 0  # vote vector (as logits); --no_vote: plain NoteHead as in muqlc/note_head.py
         if use_feat:
             self.proj = nn.Sequential(nn.Linear(d_feat, hidden), nn.GELU(), nn.Dropout(dropout))
             self.att = nn.Sequential(nn.Linear(hidden, hidden), nn.Tanh(), nn.Linear(hidden, 1))
@@ -244,12 +245,13 @@ class NoteNet(nn.Module):
         if use_ctx:
             self.gru = nn.GRU(hidden, hidden // 2, batch_first=True, bidirectional=True)
         self.out = nn.Linear(hidden, n_cls)
-        nn.init.zeros_(self.out.weight)
-        nn.init.zeros_(self.out.bias)
+        if use_vote:
+            nn.init.zeros_(self.out.weight)
+            nn.init.zeros_(self.out.bias)
 
     def forward(self, batch):
         vote_logit = torch.logit(batch["vote"].clamp(1e-4, 1 - 1e-4))
-        parts = [vote_logit]
+        parts = [vote_logit] if self.use_vote else []
         if self.use_feat:
             h = self.proj(batch["feat"])  # [S, L, H]
             m = batch["mask"]
@@ -276,7 +278,7 @@ class NoteNet(nn.Module):
             o, _ = self.gru(packed)
             o, _ = nn.utils.rnn.pad_packed_sequence(o, batch_first=True, total_length=L)
             z = z + o[idx, pos]
-        return vote_logit + self.out(z)
+        return vote_logit + self.out(z) if self.use_vote else self.out(z)
 
 
 def make_batch(items, kind_for_item, use_feat, use_pitch, max_len=400):
@@ -345,7 +347,8 @@ def cmd_train(args):
     n_cls = ex["chunk"]["y"].shape[0]
     d_feat = ex["chunk"]["feat"].shape[1]
     n_pitch = NP * 2 + 9
-    net = NoteNet(d_feat, n_cls, n_pitch, args.feat, args.pitch, args.ctx, args.hidden, args.dropout).to(DEV)
+    net = NoteNet(d_feat, n_cls, n_pitch, args.feat, args.pitch, args.ctx, args.hidden, args.dropout,
+                  use_vote=not args.no_vote).to(DEV)
     # class-balanced positive weights over training notes
     tg = np.stack([n["tgt"] for it in data["train"] for n in it[kinds[0]]])
     pos = tg.sum(0)
@@ -430,6 +433,7 @@ def main():
     t.add_argument("--hidden", type=int, default=128)
     t.add_argument("--dropout", type=float, default=0.2)
     t.add_argument("--seed", type=int, default=0)
+    t.add_argument("--no_vote", action="store_true", help="do not feed or start from the voting vector")
     args = ap.parse_args()
     {"diag": cmd_diag, "train": cmd_train}[args.cmd](args)
 

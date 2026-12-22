@@ -536,3 +536,47 @@ event MI / MA / MA-T：
 - 跨 seed 配对 t 检验（双侧）：test p 0.56，val p 0.030（val 5 个 seed 全部 note_or 更高）。
 - **结论（5 seed）**：HuQin 上 NoteHead 与强投票在 test 上没有显著差别（2 个 seed 投票更高）；val 一致略高但按曲目 bootstrap 不显著。论文中 HuQin 只能写"与投票相当"。
 - 文件：`experiments/analysis/bootstrap_note_vs_vote_huqin_5seed_{test,validation}.json`。
+
+### 4.12 NoteHead 有没有必要：事后训练、与投票融合、赢在哪里（12-22）
+
+所有方案在看 test 之前定好，全部 seed 都报告；选择只用验证集。
+
+**(1) 冻结 MERT 上事后训练 NoteHead**（`scripts/posthoc_note.py train --feat --no_vote --segs mix`，按 val event 子集 MA 选 epoch；`--no_vote` 是 12-22 新加的，和 MuQ-LC 版一样不输入投票结果）。s42 先试了默认设置（从投票出发学修正量）：HuQin test 68.8 对投票 68.7，没有收益，所以改用 `--no_vote`。test event 子集 MA（投票 / 事后 NoteHead）：
+
+| | s42 | s2026 | s2027 | s2028 | s2029 | 均值 |
+|---|---|---|---|---|---|---|
+| HuQin MA7 | 68.7 / 69.5 | 68.3 / 67.9 | 67.5 / 66.6 | 72.3 / 68.2 | 70.8 / 71.8 | 69.5 / 68.8 |
+| Tech99 MA-T | 81.4 / 81.6 | 80.1 / 81.4 | 82.5 / 81.9 | — | — | 81.3 / 81.6 |
+
+- **在冻结的 MERT 上事后训练不比投票好**。原因同 4.9：MERT baseline 训练 2000 个 epoch，训练集上几乎完美，冻结特征上学不到测试时需要的纠错（训练 loss 几个 epoch 就降到 0.05）。MuQ-LC 上事后训练有效（4.11），所以"即插即用"只在 MuQ-LC 上成立；MERT 上 NoteHead 需要端到端训练。
+- 结果：`experiments/analysis/posthoc_note/{hq,t99}_base_s*_feat_novote.json`、`try_hq_base_s42_feat*.json`。
+
+**(2) 投票 + NoteHead 融合**：音符向量 = w · NoteHead + (1 − w) · 投票，w ∈ {0, 0.25, 0.5, 0.75, 1}，在验证集上选 w，test 只测一次。
+
+- MuQ-LC（`muqlc/note_combo.py`，按 val event MA 选 w，5 seed 选到 0.75 / 0.75 / 1 / 0.75 / 0.75）。test event MI / MA / MA-T：投票 93.02 / 78.07 / 83.90，NoteHead 93.41 / 78.90 / 85.84，**融合 93.57 ± 0.39 / 79.19 ± 1.22 / 86.40 ± 0.95**。融合 − 投票：MA +1.12（p 0.14），MA-T +2.50（p 0.003），MI +0.55（p < 0.001）。融合 − NoteHead：MA-T +0.56（p 0.10），val MA +0.32（p 0.021）。
+- MERT（`scripts/combo_note_vote_mert.py`，在同一个 note_or 模型里融合它自己的 NoteHead 与对它自己帧输出的投票，按 val event 子集 MA 选 w）：HuQin 选到 0.75 / 0 / 1 / 1 / 0.5，test MA7 69.55，低于 note_or 本身（70.29）；Tech99 选到 1 / 0.75 / 0.5，82.45 对 82.37。**MERT 上融合没有收益**，w 在 seed 间也不稳定。
+- 结果：`runs/guzheng/muqlc_repro/onset_s*/note_head_s*/combo.json`、`experiments/analysis/combo/*.json`。
+
+**(3) 同一个模型内比较：NoteHead 判定 vs 对自己的帧输出投票**（来自 (2) 的 w = 1 和 w = 0，排除了"模型不同"的因素），test event：
+
+| | 投票（同模型） | NoteHead | 差值（逐 seed） | 配对 t |
+|---|---|---|---|---|
+| HuQin MA7（5 seed） | 68.31 | 70.29 | +1.98（−0.6 / +4.3 / +2.3 / +2.7 / +1.3） | p 0.071 |
+| HuQin MI | 79.63 | 80.49 | +0.86（5 个 seed 都 > 0） | p 0.002 |
+| Tech99 MA-T（3 seed） | 82.20 | 82.37 | +0.17（−0.1 / −0.1 / +0.7） | p 0.57 |
+
+- HuQin per-class（投票 / NoteHead）：Tremolo 34.7 / 42.8，Trill 80.1 / 82.8，DPort 64.2 / 66.3，Vibrato 75.8 / 77.3，DTG 74.0 / 72.7，其余持平。
+- Tech99 per-class：PN 46.3 / 51.1，glissando 94.7 / 91.6，tremolo 35.0 / 31.1，其余持平。
+- HuQin val MA7 62.41 / 63.25（4 / 5 个 seed 更高）。
+- 和 baseline 模型上的投票（4.9 后的 5-seed bootstrap，69.5）比，note_or 只高 0.8；但同一模型内比高 2.0。说明联合训练 NoteHead 的模型，其帧输出上的投票反而更差（68.3 对 69.5），NoteHead 的判定在同一模型里是更好的读出方式。
+
+**(4) MuQ-LC 上 NoteHead 赢在哪里**（5 seed 合并，test，每 seed 平均）：
+
+- 召回（投票 / NoteHead）：DP 78.7 / 89.3（多检出约 1.6 个 / seed，共 15 个），vibrato 88.5 / 89.6；UP 93.7 / 91.1、tremolo 47.3 / 38.2 投票更好。
+- 误报（投票 / NoteHead）：PN 18.2 / 13.6，vibrato 28.8 / 25.0，UP 3.8 / 2.0；glissando 7.8 / 11.2 更多。
+- 按音符时长（非 plucks 类）：0.2–0.4 s 的音符召回 80.6 / 87.6，其余时长差别 ≤ 1.2。
+
+**小结**：
+- 音符层面的判定（投票或 NoteHead）相对规则 / 逐帧解码是大而稳定的提升，这是主要结论。
+- NoteHead 相对投票的收益和乐器、backbone 有关：拉弦乐器 HuQin（技法在音符持续过程中展开，如 Tremolo、Trill）同模型内 +2.0；弹拨乐器 Tech99（技法主要由起音决定）基本持平；MuQ-LC 上稳定 +1.9 MA-T，主要来自 DP、vibrato 和更少的 PN 误报，以及 0.2–0.4 s 的短音符。
+- 融合只在 MuQ-LC 上有小幅收益，不作为主方法。

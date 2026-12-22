@@ -533,6 +533,6 @@ event MI / MA / MA-T：
 | test 投票 / note_or | 68.7 / 70.2 | 68.3 / 72.9 | 67.5 / 69.0 | 72.3 / 70.2 | 70.8 / 69.2 | +0.76 | [−0.47, +6.90] | 0.093 |
 | val 投票 / note_or | 61.1 / 62.0 | 59.9 / 61.1 | 61.3 / 61.8 | 63.2 / 65.8 | 62.4 / 65.5 | +1.69 | [−0.86, +4.98] | 0.14 |
 
-- 跨 seed 配对 t 检验（双侧）：test p 0.57，val p 0.018（val 5 个 seed 全部 note_or 更高）。
+- 跨 seed 配对 t 检验（双侧）：test p 0.56，val p 0.030（val 5 个 seed 全部 note_or 更高）。
 - **结论（5 seed）**：HuQin 上 NoteHead 与强投票在 test 上没有显著差别（2 个 seed 投票更高）；val 一致略高但按曲目 bootstrap 不显著。论文中 HuQin 只能写"与投票相当"。
 - 文件：`experiments/analysis/bootstrap_note_vs_vote_huqin_5seed_{test,validation}.json`。

@@ -523,3 +523,16 @@ event MI / MA / MA-T：
 - event per-class：vibrato 84.0、plucks 95.0、UP 86.2、DP 82.8、glissando 88.2、tremolo 29.6、PN 58.5。frame 原始 per-class：84.9 / 94.8 / 86.7 / 86.1 / 90.3 / 93.2 / 47.7。
 - val event MI / MA / MA-T：90.7 / 70.0 / 79.7。
 - 同 seed 对照（test / val event MA-T）：note_or 82.4 / 79.7，baseline s2027 + 投票 82.5 / 82.8。这个 seed 上 note_or 在 test 与投票持平，val 低 3.1。Tech99 MERT 目前 3 个 seed（s42 / s2026 / s2027）note_or − 投票的 test 差值为 +2.4 / +0.8 / −0.1。
+
+**HuQin note_or s2029（12-21，8GPU，best 第 675 个 epoch）**，test：frame 原始 MI / MA10 / MA7 86.9 / 60.1 / 79.4；PP 83.3 / 57.0 / 75.2（P / R 89.3 / 78.0）；event 80.8 / 50.9 / 69.2（P / R 81.6 / 80.0）。event per-class：Normal 85.8、Vibrato 79.0、UPort 64.4、DPort 66.2、Trill 80.0、DTG 70.6、Tremolo 38.1、Pizz 0、DianG 25.0、PaoG 0。val event 72.2 / 51.1 / 65.5。
+
+**HuQin 按曲目配对 bootstrap，5 个 seed（12-22，s2029 用 baseline best_e_295、note_or best_e_675，其余同 4 seed）**，event MA7：
+
+| | s42 | s2026 | s2027 | s2028 | s2029 | 均值差 | 95% CI | 单侧 p |
+|---|---|---|---|---|---|---|---|---|
+| test 投票 / note_or | 68.7 / 70.2 | 68.3 / 72.9 | 67.5 / 69.0 | 72.3 / 70.2 | 70.8 / 69.2 | +0.76 | [−0.47, +6.90] | 0.093 |
+| val 投票 / note_or | 61.1 / 62.0 | 59.9 / 61.1 | 61.3 / 61.8 | 63.2 / 65.8 | 62.4 / 65.5 | +1.69 | [−0.86, +4.98] | 0.14 |
+
+- 跨 seed 配对 t 检验（双侧）：test p 0.57，val p 0.018（val 5 个 seed 全部 note_or 更高）。
+- **结论（5 seed）**：HuQin 上 NoteHead 与强投票在 test 上没有显著差别（2 个 seed 投票更高）；val 一致略高但按曲目 bootstrap 不显著。论文中 HuQin 只能写"与投票相当"。
+- 文件：`experiments/analysis/bootstrap_note_vs_vote_huqin_5seed_{test,validation}.json`。

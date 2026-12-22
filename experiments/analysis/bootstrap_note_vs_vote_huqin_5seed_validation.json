@@ -1,0 +1,78 @@
+{
+  "unit": "track",
+  "split": "validation",
+  "n_tracks": 9,
+  "n_boot": 10000,
+  "seeds": [
+    "42",
+    "2026",
+    "2027",
+    "2028",
+    "2029"
+  ],
+  "per_seed": {
+    "42": {
+      "vote": 0.610602807180037,
+      "note_or": 0.6201933292839893
+    },
+    "2026": {
+      "vote": 0.5988214783552996,
+      "note_or": 0.6112090916843237
+    },
+    "2027": {
+      "vote": 0.6125042140043767,
+      "note_or": 0.6180135611618608
+    },
+    "2028": {
+      "vote": 0.6318099539382491,
+      "note_or": 0.658346189857915
+    },
+    "2029": {
+      "vote": 0.624469047131894,
+      "note_or": 0.6548367530552547
+    }
+  },
+  "diff_mean_seeds": 0.016878284886697403,
+  "ci95": [
+    -0.008612159226308709,
+    0.04981511808791877
+  ],
+  "p_one_sided": 0.1426,
+  "p_two_sided": 0.2852,
+  "per_seed_ci95": {
+    "42": [
+      -0.04938607871477084,
+      0.08187204014633341
+    ],
+    "2026": [
+      -0.07593682388024803,
+      0.09001129940214063
+    ],
+    "2027": [
+      -0.021839576635006186,
+      0.03280331312631432
+    ],
+    "2028": [
+      -0.018868489647384263,
+      0.07570047142000645
+    ],
+    "2029": [
+      -0.013348141443626185,
+      0.08625944567463352
+    ]
+  },
+  "per_seed_p_one_sided": {
+    "42": 0.356,
+    "2026": 0.4349,
+    "2027": 0.2897,
+    "2028": 0.13,
+    "2029": 0.146
+  },
+  "pairs": [
+    "42:runs/huqin/huqin_lrfix/mertech_baseline_s42:best_e_295:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s42:best_e_560",
+    "2026:runs/huqin/huqin_lrfix/mertech_baseline_s2026:best_e_170:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2026:best_e_270",
+    "2027:runs/huqin/huqin_lrfix/mertech_baseline_s2027:best_e_990:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2027:best_e_670",
+    "2028:runs/huqin/huqin_lrfix/mertech_baseline_s2028:best_e_195:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2028:best_e_420",
+    "2029:runs/huqin/huqin_lrfix/mertech_baseline_s2029:best_e_295:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2029:best_e_675"
+  ]
+}

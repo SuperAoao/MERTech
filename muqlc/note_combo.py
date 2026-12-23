@@ -25,15 +25,14 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CLASS_NAMES, FPS, NUM_CLASSES, event_f1, load_split  # noqa: E402
+from common import CLASS_NAMES, FPS, NUM_CLASSES, event_f1, load_split, sub_ma  # noqa: E402
 from note_head import (MAX_SEG, NoteHead, cand_segments, decide, frame_feats, note_probs,  # noqa: E402
                        tune_eta, vote_probs)
 
 W_GRID = [0.0, 0.25, 0.5, 0.75, 1.0]
 
 
-def sub(m):
-    return float(np.mean([v for k, v in m["per_class_f1"].items() if k != "tremolo"]))
+sub = sub_ma
 
 
 def detected(refs, ests, tol=0.05):

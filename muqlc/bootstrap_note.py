@@ -16,7 +16,8 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CLASS_NAMES, NUM_CLASSES, load_split, match_count  # noqa: E402
+import common  # noqa: E402
+from common import CLASS_NAMES, NUM_CLASSES, SUB_CLASSES, SUB_NAME, load_split, match_count  # noqa: E402
 from note_head import NoteHead, cand_segments, decide, frame_feats, note_probs, vote_probs  # noqa: E402
 
 METHODS = ("decoder", "vote", "note_head", "combo")
@@ -34,8 +35,8 @@ def counts(refs, ests):
 def scores(cnt):  # [..., C, 3] -> MI, MA, MA-T
     den = cnt[..., 1] + cnt[..., 2]
     f = np.where(den > 0, 2 * cnt[..., 0] / np.maximum(den, 1), 0.0)
-    keep = [i for i, c in enumerate(CLASS_NAMES) if c != "tremolo"]
-    return {"MI": 2 * cnt[..., 0].sum(-1) / np.maximum(den.sum(-1), 1), "MA": f.mean(-1), "MA-T": f[..., keep].mean(-1)}
+    keep = [CLASS_NAMES.index(c) for c in SUB_CLASSES]
+    return {"MI": 2 * cnt[..., 0].sum(-1) / np.maximum(den.sum(-1), 1), "MA": f.mean(-1), SUB_NAME: f[..., keep].mean(-1)}
 
 
 def main():
@@ -45,12 +46,24 @@ def main():
     ap.add_argument("--split", default="test")
     ap.add_argument("--n", type=int, default=10000)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--cv", nargs="+", default=None, metavar="FOLD=SPLIT_JSON",
+                    help="cross-validation: <fold root>=<split json> per fold; tracks of all folds are pooled. "
+                         "Runs are <fold root>/onset_s42/note_head_s<seed> (one encoder, several NoteHead seeds)")
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    recs = load_split(a.split)
     C = {m: [] for m in METHODS}
+    jobs = [f.split("=") for f in a.cv] if a.cv else [(a.root, None)]
+    folds = []
+    for root, sp in jobs:
+        if sp:
+            common.SPLIT_JSON = sp
+        folds.append((root, load_split(a.split)))
+    all_ids = [r.id for _, rs in folds for r in rs]
+    assert len(set(all_ids)) == len(all_ids)
     for s in a.seeds:
-        run = Path(a.root) / f"onset_s{s}"; hd = run / f"note_head_s{s}"
+      fold_counts = {m: [] for m in METHODS}
+      for root, recs in folds:
+        run = Path(root) / f"onset_s{42 if a.cv else s}"; hd = run / f"note_head_s{s}"
         prm = json.loads((run / "decoder.json").read_text()); cb = json.loads((hd / "combo.json").read_text())
         cache = pickle.load(open(run / "cache" / f"{a.split}.pkl", "rb"))
         pred = pickle.load(open(run / f"pred_{a.split}.pkl", "rb"))
@@ -66,17 +79,24 @@ def main():
                 w = cb[m]["w"]
                 per[m].append(counts(r.onsets, decide(taus, segs, w * pn + (1 - w) * pv, cb[m]["eta"], r.n_frames)))
         for m in METHODS:
-            C[m].append(np.stack(per[m]))
+            fold_counts[m].append(np.stack(per[m]))
             if m != "decoder":  # must reproduce the stored result
-                assert abs(scores(C[m][-1].sum(0))["MA"] - cb[m][a.split]["macro_f1"]) < 1e-9, (s, m)
-    T = len(recs); rng = np.random.default_rng(0)
+                assert abs(scores(fold_counts[m][-1].sum(0))["MA"] - cb[m][a.split]["macro_f1"]) < 1e-9, (s, m)
+      for m in METHODS:
+          C[m].append(np.concatenate(fold_counts[m]))
+    T = len(all_ids); rng = np.random.default_rng(0)
     w = np.stack([np.bincount(r, minlength=T) for r in rng.integers(0, T, size=(a.n, T))])
     obs = {m: scores(np.stack(C[m]).sum(1)) for m in METHODS}
     bs = {m: scores(np.einsum("bt,stcm->bscm", w, np.stack(C[m]))) for m in METHODS}
     res = {"unit": "track", "split": a.split, "n_tracks": T, "n_boot": a.n, "seeds": a.seeds,
-           "per_seed": {m: {k: v.tolist() for k, v in obs[m].items()} for m in METHODS}, "pairs": {}}
+           "per_seed": {m: {k: v.tolist() for k, v in obs[m].items()} for m in METHODS}, "per_class_f1": {m: {c: float(np.mean([2 * x[:, i, 0].sum() / max(x[:, i, 1:].sum(), 1) for x in C[m]]))
+                               for i, c in enumerate(CLASS_NAMES)} for m in METHODS},
+           "precision_recall_micro": {m: [float(np.mean([x[..., 0].sum() / max(x[..., 2].sum(), 1) for x in C[m]])),
+                                          float(np.mean([x[..., 0].sum() / max(x[..., 1].sum(), 1) for x in C[m]]))]
+                                      for m in METHODS},
+           "tracks": all_ids, "pairs": {}}
     for x, y in PAIRS:
-        for k in ("MI", "MA", "MA-T"):
+        for k in ("MI", "MA", SUB_NAME):
             d = (bs[x][k] - bs[y][k]).mean(1); o = float((obs[x][k] - obs[y][k]).mean())
             lo, hi = np.percentile(d, [2.5, 97.5]); p2 = float(min(1, 2 * min((d <= 0).mean(), (d >= 0).mean())))
             res["pairs"][f"{x}-{y}:{k}"] = {"diff": o, "ci95": [float(lo), float(hi)], "p_two_sided": p2}

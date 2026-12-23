@@ -25,17 +25,21 @@ import torch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from common import (  # noqa: E402
-    CLASS_NAMES, REPO, MuQLC, event_f1, frame_f1, load_split, predict_recording,
+    CLASS_NAMES, DATASET, NUM_CLASSES, REPO, MuQLC, event_f1, frame_f1, load_split, predict_recording,
 )
 
 
 def ours_protocol(recs, p25_list, r25_list):
     sys.path.insert(0, str(REPO / "function"))
     import metrics_ipt  # noqa: E402
+    metrics_ipt.NUM_LABELS, metrics_ipt.IPT_NAMES = NUM_CLASSES, list(CLASS_NAMES)
     pi, ti, po, to = [], [], [], []
     for r, p25, r25 in zip(recs, p25_list, r25_list):
-        cache = torch.load(str(Path(r_audio_path(r)).with_name(r.id + "_multi9898.pt")), weights_only=False)
-        Y, O = np.asarray(cache["IPT_label"], np.float32), np.asarray(cache["onset_label"], np.float32)
+        if DATASET == "huqin":
+            Y, O = r.tech75.astype(np.float32), r.onset75.astype(np.float32)
+        else:
+            cache = torch.load(str(Path(r_audio_path(r)).with_name(r.id + "_multi9898.pt")), weights_only=False)
+            Y, O = np.asarray(cache["IPT_label"], np.float32), np.asarray(cache["onset_label"], np.float32)
         n75 = Y.shape[1]
         idx = np.minimum(np.arange(n75) // 3, len(p25) - 1)
         P = p25[idx].T.astype(np.float32); R = r25[idx][None].astype(np.float32)
@@ -52,6 +56,8 @@ def ours_protocol(recs, p25_list, r25_list):
                          "per_class_f1": dict(zip(CLASS_NAMES, pc))},
             "event_extract_notes": {"micro_f1": float(ev["micro_f1"]), "macro_f1": float(ev["macro_f1"]),
                                     "per_class_f1": f(ev["per_class_f1"])},
+            "prepost_before": {k: float(v) for k, v in pp["before"].items() if np.isscalar(v)},
+            "prepost_after": {k: float(v) for k, v in pp["after"].items() if np.isscalar(v)},
             "n_chunks": len(pi)}
 
 

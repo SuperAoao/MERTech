@@ -29,8 +29,29 @@ SEG_SEC = 3
 SEG_SAMPLES = SR * SEG_SEC  # 72000
 SEG_FRAMES = FPS * SEG_SEC  # 75
 HOP_SAMPLES = SR // FPS  # 960
-NUM_CLASSES = 7
-CLASS_NAMES = ["vibrato", "plucks", "UP", "DP", "glissando", "tremolo", "PN"]
+# Dataset switch (environment, so that every script in muqlc/ follows it):
+#   MUQLC_DATASET = tech99 (default) | huqin
+#   MUQLC_SPLIT   = JSON with {train,validation,test}_tracks; default: Tech99 official folders /
+#                   data/splits/huqin/huqin_piece_split_s42.json (same split as the MERT HuQin runs)
+DATASET = os.environ.get("MUQLC_DATASET", "tech99")
+SPLIT_JSON = os.environ.get("MUQLC_SPLIT") or None
+if DATASET == "tech99":
+    CLASS_NAMES = ["vibrato", "plucks", "UP", "DP", "glissando", "tremolo", "PN"]
+    SUB_CLASSES, SUB_NAME = [c for c in CLASS_NAMES if c != "tremolo"], "MA-T"
+elif DATASET == "huqin":
+    CLASS_NAMES = ["Normal", "Vibrato", "UPort", "DPort", "Trill", "DTG", "Tremolo", "Pizz", "DianG", "PaoG"]
+    SUB_CLASSES, SUB_NAME = CLASS_NAMES[:7], "MA7"  # classes with >= 10 test events
+    SPLIT_JSON = SPLIT_JSON or str(REPO / "data" / "splits" / "huqin" / "huqin_piece_split_s42.json")
+else:
+    raise ValueError(DATASET)
+NUM_CLASSES = len(CLASS_NAMES)
+
+
+def sub_ma(m) -> float:
+    """Macro F1 over SUB_CLASSES (Tech99 MA-T, HuQin MA7)."""
+    return float(np.mean([m["per_class_f1"][c] for c in SUB_CLASSES]))
+
+
 TECHNIQUE = {
     "chanyin": 0, "boxian": 1, "shanghua": 2, "xiahua": 3,
     "huazhi": 4, "guazou": 4, "lianmo": 4, "liantuo": 4,
@@ -85,11 +106,17 @@ class Recording:
             import torchaudio.transforms as T
             y, _ = librosa.load(audio_path, sr=44100)
             wav = T.Resample(44100, SR)(torch.from_numpy(y)).numpy()
+        self._set_wav(wav)
+        self._finish(load_events(csv_path))
+
+    def _set_wav(self, wav):
         self.wav = wav.astype(np.float32)
         self.n_samples = len(self.wav)
         self.n_frames = int(math.ceil(self.n_samples / HOP_SAMPLES))
         self.n_segs = int(math.ceil(self.n_samples / SEG_SAMPLES))
-        self.events = load_events(csv_path)
+
+    def _finish(self, events):
+        self.events = events
         self.y = frame_labels(self.events, self.n_segs * SEG_FRAMES)
         self.valid = np.zeros(self.n_segs * SEG_FRAMES, dtype=bool)
         self.valid[: self.n_frames] = True
@@ -105,7 +132,37 @@ class Recording:
         return min(SEG_SAMPLES, self.n_samples - j * SEG_SAMPLES) / SR
 
 
+class HuqinRecording(Recording):
+    """One CCOM-HuQin excerpt: cached 24 kHz waveform and PT.csv notes (function/load_data_huqin.py)."""
+
+    def __init__(self, track_id: str):
+        import sys
+        if str(REPO / "function") not in sys.path:
+            sys.path.append(str(REPO / "function"))
+        from config_huqin import huqin_class
+        from load_data_huqin import EXCERPTS_DIR, load_track, read_pt_rows
+        self.id = track_id
+        wav, self.tech75, _, self.onset75 = load_track(track_id)
+        self._set_wav(wav)
+        end = self.n_samples / SR
+        ev = []
+        for r in read_pt_rows(EXCERPTS_DIR / f"{track_id}-PT.csv"):
+            on, dur = float(r["onset"]), float(r["duration"])
+            if on < end:  # at least one 25 Hz frame, like the MERT loader does at 75 Hz
+                ev.append((on, on + max(dur, 1.0 / FPS), huqin_class(r)))
+        self._finish(ev)
+
+
 def load_split(split: str) -> list[Recording]:
+    if DATASET == "huqin":
+        return [HuqinRecording(t) for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]]
+    if SPLIT_JSON:  # custom Tech99 split (cross-validation): files stay in their official folders
+        out = []
+        for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]:
+            w = glob(str(DATA_ROOT / "data" / "*" / f"{t}.flac")); c = glob(str(DATA_ROOT / "labels" / "*" / f"{t}.csv"))
+            assert len(w) == len(c) == 1, t
+            out.append(Recording(w[0], c[0]))
+        return out
     wavs = sorted(glob(str(DATA_ROOT / "data" / split / "*.flac")))
     csvs = sorted(glob(str(DATA_ROOT / "labels" / split / "*.csv")))
     assert len(wavs) == len(csvs) and wavs, split
@@ -383,6 +440,7 @@ def event_f1(refs, ests, tol=0.05):
     d = nr + ne
     pc = np.where(d > 0, 2 * tp / np.maximum(d, 1), 0.0)
     return {"micro_f1": float(2 * tp.sum() / max(d.sum(), 1)), "macro_f1": float(pc.mean()),
+            "micro_precision": float(tp.sum() / max(ne.sum(), 1)), "micro_recall": float(tp.sum() / max(nr.sum(), 1)),
             "per_class_f1": dict(zip(CLASS_NAMES, pc.tolist())),
             "n_ref": dict(zip(CLASS_NAMES, nr.astype(int).tolist())),
             "n_est": dict(zip(CLASS_NAMES, ne.astype(int).tolist()))}

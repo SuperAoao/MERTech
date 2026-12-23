@@ -39,18 +39,20 @@ import torch.nn as nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decode as D  # noqa: E402
-from common import CLASS_NAMES, FPS, NUM_CLASSES, event_f1, load_split  # noqa: E402
+from common import CLASS_NAMES, FPS, NUM_CLASSES, SUB_NAME, event_f1, load_split, sub_ma  # noqa: E402
 
 MAX_SEG = 75  # 3 s cap on a note's span (onset -> next onset)
 
 
 class NoteHead(nn.Module):
-    def __init__(self, d_model, n_cls, hidden=256, dropout=0.1):
+    def __init__(self, d_model, n_cls, hidden=256, dropout=0.1, pools=("att", "mean", "max"), use_len=True):
         super().__init__()
+        self.pools, self.use_len = tuple(pools), use_len
         self.proj = nn.Sequential(nn.Linear(d_model, hidden), nn.GELU(), nn.Dropout(dropout))
-        self.att_w = nn.Linear(hidden, hidden)
-        self.att_v = nn.Linear(hidden, 1, bias=False)
-        self.classifier = nn.Sequential(nn.Linear(3 * hidden + 1, hidden), nn.GELU(), nn.Dropout(dropout),
+        if "att" in self.pools:
+            self.att_w = nn.Linear(hidden, hidden)
+            self.att_v = nn.Linear(hidden, 1, bias=False)
+        self.classifier = nn.Sequential(nn.Linear(len(self.pools) * hidden + int(use_len), hidden), nn.GELU(), nn.Dropout(dropout),
                                         nn.Linear(hidden, n_cls))
 
     def forward(self, x, segs):
@@ -60,13 +62,19 @@ class NoteHead(nn.Module):
         idx = segs[:, :1] + torch.arange(L, device=x.device)[None]  # [S, L]
         mask = idx < segs[:, 1:2]
         hs = h[idx.clamp(max=h.shape[0] - 1)]  # [S, L, H]
-        score = self.att_v(torch.tanh(self.att_w(hs))).squeeze(-1).masked_fill(~mask, float("-inf"))
-        att = torch.softmax(score, 1)
         m = mask.unsqueeze(-1).float()
         lens = mask.sum(1, keepdim=True).clamp(min=1).float()
-        feat = torch.cat([(att.unsqueeze(-1) * hs).sum(1), (hs * m).sum(1) / lens,
-                          hs.masked_fill(~mask.unsqueeze(-1), float("-inf")).max(1).values, torch.log(lens)], -1)
-        return self.classifier(feat)
+        parts = []
+        if "att" in self.pools:
+            score = self.att_v(torch.tanh(self.att_w(hs))).squeeze(-1).masked_fill(~mask, float("-inf"))
+            parts.append((torch.softmax(score, 1).unsqueeze(-1) * hs).sum(1))
+        if "mean" in self.pools:
+            parts.append((hs * m).sum(1) / lens)
+        if "max" in self.pools:
+            parts.append(hs.masked_fill(~mask.unsqueeze(-1), float("-inf")).max(1).values)
+        if self.use_len:
+            parts.append(torch.log(lens))
+        return self.classifier(torch.cat(parts, -1))
 
 
 def frame_feats(rec_cache, n_frames):
@@ -105,6 +113,19 @@ def gt_notes(rec):
     for f, cs in merged:
         i = first[min(max(f, 0), rec.n_frames - 1)]
         y[i, list(cs)] = 1
+    return segs, y
+
+
+def pred_notes(rec, taus, segs):
+    """Training targets for segments cut at predicted onsets: a class is positive if it has a reference onset
+    within 50 ms of the candidate; candidates without any reference onset stay all-zero (learn to reject)."""
+    y = np.zeros((len(segs), NUM_CLASSES), np.float32)
+    pos = {a: i for i, (a, _) in enumerate(segs)}
+    for t in taus:
+        i = pos[min(max(t2f(t), 0), rec.n_frames - 1)]
+        for to, c in rec.onsets:
+            if abs(to - t) <= 0.05:
+                y[i, c] = 1
     return segs, y
 
 
@@ -163,11 +184,22 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--wd", type=float, default=0.01)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--pools", default="att,mean,max", help="ablation: pooled statistics")
+    ap.add_argument("--no_len", action="store_true", help="ablation: drop the log-length input")
+    ap.add_argument("--train_segs", default="gt", choices=["gt", "pred", "mix"],
+                    help="onsets that cut the training notes (mix: per recording and epoch, 50/50)")
     a = ap.parse_args()
     random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
     run = Path(a.run); out = Path(a.out or run / f"note_head_s{a.seed}"); out.mkdir(parents=True, exist_ok=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     prm = json.loads((run / "decoder.json").read_text())
+
+    if a.train_segs != "gt":
+        from common import OnsetHead
+        from train_onset import onset_probs
+        ohead = OnsetHead().to(dev)
+        ohead.load_state_dict(torch.load(run / "best.pt", map_location="cpu")["head"]); ohead.eval()
+        random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
 
     data = {}
     for s in ("train", "validation", "test"):
@@ -179,6 +211,9 @@ def main():
         for k, (r, c) in enumerate(zip(recs, cache)):
             it = {"feat": frame_feats(c, r.n_frames), "refs": r.onsets, "n": r.n_frames, "p": c["p"][:r.n_frames]}
             it["gt_segs"], it["gt_y"] = gt_notes(r)
+            if s == "train" and a.train_segs != "gt":
+                it["pr_segs"], it["pr_y"] = pred_notes(r, *cand_segments(onset_probs(ohead, c, r.n_frames, dev),
+                                                                         r.n_frames, prm))
             if pred is not None:
                 it["taus"], it["segs"] = cand_segments(pred["r"][k], r.n_frames, prm)
                 it["base_events"] = pred["events"][k]
@@ -186,7 +221,8 @@ def main():
         data[s] = items
         print(f"[{s}] {len(items)} recordings, {sum(len(i['gt_segs']) for i in items)} gt notes", flush=True)
 
-    model = NoteHead(data["train"][0]["feat"].shape[1], NUM_CLASSES).to(dev)
+    model = NoteHead(data["train"][0]["feat"].shape[1], NUM_CLASSES, pools=a.pools.split(","),
+                     use_len=not a.no_len).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.epochs)
     lossf = nn.BCEWithLogitsLoss()
@@ -206,11 +242,12 @@ def main():
         order = list(range(len(data["train"]))); random.shuffle(order)
         for k in order:
             it = data["train"][k]
-            if not len(it["gt_segs"]):
+            src = "gt" if a.train_segs == "gt" or (a.train_segs == "mix" and random.random() < 0.5) else "pr"
+            if not len(it[src + "_segs"]):
                 continue
             x = torch.from_numpy(it["feat"]).to(dev).float()
-            z = model(x, torch.from_numpy(it["gt_segs"]).to(dev))
-            loss = lossf(z, torch.from_numpy(it["gt_y"]).to(dev))
+            z = model(x, torch.from_numpy(it[src + "_segs"]).to(dev))
+            loss = lossf(z, torch.from_numpy(it[src + "_y"]).to(dev))
             opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
             tot += loss.item()
         sched.step()
@@ -236,8 +273,9 @@ def main():
     vv, veta = vote_eval("validation")
     vt, _ = vote_eval("test", veta)
     base = {s: event_f1([i["refs"] for i in data[s]], [i["base_events"] for i in data[s]]) for s in ("validation", "test")}
-    sub = lambda m: float(np.mean([v for k, v in m["per_class_f1"].items() if k != "tremolo"]))
+    sub = sub_ma
     res = {"run": str(run), "seed": a.seed, "best_epoch": best[1], "eta": eta, "decoder": prm, "max_seg": MAX_SEG,
+           "pools": a.pools, "use_len": not a.no_len, "train_segs": a.train_segs, "sub_ma": SUB_NAME,
            "muqlc_decoder": {s: {**m, "ma_t": sub(m)} for s, m in base.items()},
            "vote": {"validation": {**vv, "ma_t": sub(vv)}, "test": {**vt, "ma_t": sub(vt)}, "eta": veta},
            "note_head": {"validation": {**mv, "ma_t": sub(mv)}, "test": {**mt, "ma_t": sub(mt)}}}

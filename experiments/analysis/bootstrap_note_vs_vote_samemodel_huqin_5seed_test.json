@@ -1,0 +1,78 @@
+{
+  "unit": "track",
+  "split": "test",
+  "n_tracks": 12,
+  "n_boot": 10000,
+  "seeds": [
+    "42",
+    "2026",
+    "2027",
+    "2028",
+    "2029"
+  ],
+  "per_seed": {
+    "42": {
+      "vote": 0.708166078621627,
+      "note_or": 0.7016742543274815
+    },
+    "2026": {
+      "vote": 0.6866437026573139,
+      "note_or": 0.7291496487025126
+    },
+    "2027": {
+      "vote": 0.6671316830502594,
+      "note_or": 0.6903602431940443
+    },
+    "2028": {
+      "vote": 0.6749653289215374,
+      "note_or": 0.7018955279056606
+    },
+    "2029": {
+      "vote": 0.6787249856490177,
+      "note_or": 0.6915661869992898
+    }
+  },
+  "diff_mean_seeds": 0.019802816445846715,
+  "ci95": [
+    -8.320094372780492e-05,
+    0.027083318784868225
+  ],
+  "p_one_sided": 0.0261,
+  "p_two_sided": 0.0522,
+  "per_seed_ci95": {
+    "42": [
+      -0.012717962159968852,
+      0.012160248479127934
+    ],
+    "2026": [
+      0.006190181787649474,
+      0.04865240753857574
+    ],
+    "2027": [
+      -0.01638860738951365,
+      0.037993123352212714
+    ],
+    "2028": [
+      -0.0075820346347744046,
+      0.03382175001219992
+    ],
+    "2029": [
+      -0.0029788279420200625,
+      0.03919275572165295
+    ]
+  },
+  "per_seed_p_one_sided": {
+    "42": 0.6056,
+    "2026": 0.0034,
+    "2027": 0.1615,
+    "2028": 0.0514,
+    "2029": 0.1412
+  },
+  "pairs": [
+    "42:runs/huqin/huqin_lrfix/mertech_baseline_s42:best_e_295:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s42:best_e_560",
+    "2026:runs/huqin/huqin_lrfix/mertech_baseline_s2026:best_e_170:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2026:best_e_270",
+    "2027:runs/huqin/huqin_lrfix/mertech_baseline_s2027:best_e_990:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2027:best_e_670",
+    "2028:runs/huqin/huqin_lrfix/mertech_baseline_s2028:best_e_195:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2028:best_e_420",
+    "2029:runs/huqin/huqin_lrfix/mertech_baseline_s2029:best_e_295:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2029:best_e_675"
+  ]
+}

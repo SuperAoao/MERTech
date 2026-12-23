@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "function"))
 
+from combo_note_vote_mert import vote_vec  # noqa: E402
 import note_decode_exp as nd  # noqa: E402  (cache / NoteHead helpers)
 from analyze_note_voting import onset_starts, vote  # noqa: E402
 import metrics_ipt  # noqa: E402
@@ -55,9 +56,28 @@ def chunk_counts(p, y, onset, y_on):
     return out
 
 
-def track_ids_of_chunks(split, n_chunks, names):
+def tech99_track_ids(split, chunks):
+    """Tech99 chunks are cut per file in sorted file order (load_data.load, unpadded); check against labels."""
+    import torch
+    from config import FEATURE_RATE, TIME_LENGTH
+    root = ROOT / "datasets" / "Guzheng_Tech99" / "data" / split
+    wavs = sorted(root.glob("*.flac")) or sorted(root.glob("*.wav"))
+    s = int(FEATURE_RATE * TIME_LENGTH)
+    ids = []
+    for k, w in enumerate(wavs):
+        y = torch.load(w.with_name(w.stem + "_multi9898.pt"))["IPT_label"]
+        for i in range(int(np.ceil(y.shape[1] / s))):
+            c, seg = chunks[len(ids)]["y"], y[:, i * s:(i + 1) * s]
+            t = min(c.shape[1], seg.shape[1])
+            assert (c[:, :t] == seg[:, :t]).all(), (split, k, i)
+            ids.append(k)
+    assert len(ids) == len(chunks), (len(ids), len(chunks))
+    return np.array(ids)
+
+
+def track_ids_of_chunks(split, n_chunks, names, chunks=None):
     if "Normal" not in names:
-        return np.arange(n_chunks)  # Tech99: fall back to chunk-level resampling
+        return tech99_track_ids(split, chunks)
     from config_huqin import SPLIT_FILE
     from load_data_huqin import load_huqin_tracks
     meta = json.loads((ROOT / SPLIT_FILE).read_text())
@@ -69,20 +89,23 @@ def track_ids_of_chunks(split, n_chunks, names):
     return np.array(ids)
 
 
-def method_counts(base_run, base_ck, note_run, note_ck, split):
-    bc = nd.load_cache(base_run, base_ck, split)
+def method_counts(base_run, base_ck, note_run, note_ck, split, same_model=False):
     nc = nd.load_cache(note_run, note_ck, split)
+    bc = nc if same_model else nd.load_cache(base_run, base_ck, split)
     names = list(metrics_ipt.IPT_NAMES)
     nh = nd.load_note_head(note_run, note_ck, nc[0]["feat"].shape[1], len(names))
     vote_c, note_c = [], []
     for b, n in zip(bc, nc):
-        pb = b["ipt"].astype(np.float32)
-        pv = vote(pb, onset_starts(b["onset"].astype(np.float32), ON_TH), "onset_only", FR_TH)
-        vote_c.append(chunk_counts(pv, b["y"], b["onset"], b["y_on"]))
         segs = nd.segs_of(n["onset"].astype(np.float32))
+        if same_model:  # vote on the note model's own frame head, as w=0 in combo_note_vote_mert.py
+            pf = n["ipt_fr"].astype(np.float32)
+            pv = nd.write(n["ipt"].astype(np.float32), segs, [vote_vec(pf, s, e) for s, e in segs], "onset")
+        else:
+            pv = vote(b["ipt"].astype(np.float32), onset_starts(b["onset"].astype(np.float32), ON_TH), "onset_only", FR_TH)
+        vote_c.append(chunk_counts(pv, b["y"], b["onset"], b["y_on"]))
         pn = nd.write(n["ipt"].astype(np.float32), segs, nd.note_probs(nh, n["feat"], segs), "onset")
         note_c.append(chunk_counts(pn, n["y"], n["onset"], n["y_on"]))
-    return np.stack(vote_c), np.stack(note_c), names
+    return np.stack(vote_c), np.stack(note_c), names, nc
 
 
 def sub_ma(cnt, sub):
@@ -98,15 +121,17 @@ def main():
     ap.add_argument("--split", default="test")
     ap.add_argument("--n", type=int, default=10000)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--same_model", action="store_true",
+                    help="vote on the note_or model's own frame head instead of the baseline run")
     a = ap.parse_args()
 
     per_seed, V, N = {}, [], []
     tid = None
     for spec in a.pair:
         seed, br, bk, nr, nk = spec.split(":")
-        v, n, names = method_counts(br, bk, nr, nk, a.split)
+        v, n, names, chunks = method_counts(br, bk, nr, nk, a.split, a.same_model)
         if tid is None:
-            tid = track_ids_of_chunks(a.split, len(v), names)
+            tid = track_ids_of_chunks(a.split, len(v), names, chunks)
             sub = [names.index(c) for c in (nd.HUQIN_MA7 if "Normal" in names else [x for x in names if x != "tremolo"])]
         T = tid.max() + 1
         vt = np.stack([v[tid == k].sum(0) for k in range(T)])  # [tracks, C, 3]

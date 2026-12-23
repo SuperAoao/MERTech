@@ -1,0 +1,78 @@
+{
+  "unit": "track",
+  "split": "validation",
+  "n_tracks": 10,
+  "n_boot": 10000,
+  "seeds": [
+    "42",
+    "2026",
+    "2027",
+    "2028",
+    "2029"
+  ],
+  "per_seed": {
+    "42": {
+      "vote": 0.8145924638703361,
+      "note_or": 0.8418433936748593
+    },
+    "2026": {
+      "vote": 0.827846601301048,
+      "note_or": 0.8271167209193875
+    },
+    "2027": {
+      "vote": 0.8280240608593816,
+      "note_or": 0.7983014154689635
+    },
+    "2028": {
+      "vote": 0.842887687698645,
+      "note_or": 0.8153907110361559
+    },
+    "2029": {
+      "vote": 0.8402391136032447,
+      "note_or": 0.8354561142712572
+    }
+  },
+  "diff_mean_seeds": -0.007096314392406411,
+  "ci95": [
+    -0.021644836538715333,
+    0.0037266152560165903
+  ],
+  "p_one_sided": 0.9159,
+  "p_two_sided": 1.0,
+  "per_seed_ci95": {
+    "42": [
+      0.006704064335038765,
+      0.05609149927823677
+    ],
+    "2026": [
+      -0.021602465580333113,
+      0.012940800477808295
+    ],
+    "2027": [
+      -0.0766737058122875,
+      0.004355748793788945
+    ],
+    "2028": [
+      -0.07063397165180794,
+      -0.006523790771941092
+    ],
+    "2029": [
+      -0.02286053717430455,
+      0.01968893456301635
+    ]
+  },
+  "per_seed_p_one_sided": {
+    "42": 0.0029,
+    "2026": 0.622,
+    "2027": 0.9531,
+    "2028": 0.9961,
+    "2029": 0.7146
+  },
+  "pairs": [
+    "42:runs/guzheng/paper_repro_lrfix/mertech_baseline_s42:best_e_990:runs/guzheng/paper_repro_lrfix/mertech_baseline_note_or_s42:best_e_1325",
+    "2026:runs/guzheng/paper_repro_lrfix/mertech_baseline_s2026:best_e_895:runs/guzheng/paper_repro_lrfix/mertech_baseline_note_or_s2026:best_e_950",
+    "2027:runs/guzheng/paper_repro_lrfix/mertech_baseline_s2027:best_e_730:runs/guzheng/paper_repro_lrfix/mertech_baseline_note_or_s2027:best_e_85",
+    "2028:runs/guzheng/paper_repro_lrfix/mertech_baseline_s2028:best_e_1410:runs/guzheng/paper_repro_lrfix/mertech_baseline_note_or_s2028:best_e_935",
+    "2029:runs/guzheng/paper_repro_lrfix/mertech_baseline_s2029:best_e_470:runs/guzheng/paper_repro_lrfix/mertech_baseline_note_or_s2029:best_e_140"
+  ]
+}

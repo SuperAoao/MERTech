@@ -1,4 +1,4 @@
-# EG_Solo dataset constants (erhu / EG solo technique transcription)
+# EG_Solo dataset constants (electric guitar solos with backing track)
 from __future__ import annotations
 
 import os
@@ -10,7 +10,7 @@ DATASET_ROOT = os.path.join("datasets", "EG_Solo")
 SPLIT_FILE = os.path.join("data", "splits", "eg_solo", "eg_solo_train_test_13.json")
 
 # Technique ids match tech_label/*.tsv integer codes 0..8
-EG_TECHNIQUES = [f"tech_{i}" for i in range(9)]
+EG_TECHNIQUES = ["normal", "slide", "bend", "trill", "mute", "pull", "harmonic", "hammer", "tap"]
 NUM_LABELS = len(EG_TECHNIQUES)
 EG_TECH_TO_IDX = {name: i for i, name in enumerate(EG_TECHNIQUES)}
 

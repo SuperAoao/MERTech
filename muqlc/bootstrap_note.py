@@ -49,6 +49,7 @@ def main():
     ap.add_argument("--cv", nargs="+", default=None, metavar="FOLD=SPLIT_JSON",
                     help="cross-validation: <fold root>=<split json> per fold; tracks of all folds are pooled. "
                          "Runs are <fold root>/onset_s42/note_head_s<seed> (one encoder, several NoteHead seeds)")
+    ap.add_argument("--paired", action="store_true", help="with --cv: encoder seed = NoteHead seed (onset_s<s>/note_head_s<s>)")
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     C = {m: [] for m in METHODS}
@@ -63,7 +64,7 @@ def main():
     for s in a.seeds:
       fold_counts = {m: [] for m in METHODS}
       for root, recs in folds:
-        run = Path(root) / f"onset_s{42 if a.cv else s}"; hd = run / f"note_head_s{s}"
+        run = Path(root) / f"onset_s{42 if a.cv and not a.paired else s}"; hd = run / f"note_head_s{s}"
         prm = json.loads((run / "decoder.json").read_text()); cb = json.loads((hd / "combo.json").read_text())
         cache = pickle.load(open(run / "cache" / f"{a.split}.pkl", "rb"))
         pred = pickle.load(open(run / f"pred_{a.split}.pkl", "rb"))

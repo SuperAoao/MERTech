@@ -30,7 +30,7 @@ SEG_SAMPLES = SR * SEG_SEC  # 72000
 SEG_FRAMES = FPS * SEG_SEC  # 75
 HOP_SAMPLES = SR // FPS  # 960
 # Dataset switch (environment, so that every script in muqlc/ follows it):
-#   MUQLC_DATASET = tech99 (default) | huqin
+#   MUQLC_DATASET = tech99 (default) | huqin | eg (EG-Solo with corrected label offsets; needs MUQLC_SPLIT)
 #   MUQLC_SPLIT   = JSON with {train,validation,test}_tracks; default: Tech99 official folders /
 #                   data/splits/huqin/huqin_piece_split_s42.json (same split as the MERT HuQin runs)
 DATASET = os.environ.get("MUQLC_DATASET", "tech99")
@@ -42,6 +42,11 @@ elif DATASET == "huqin":
     CLASS_NAMES = ["Normal", "Vibrato", "UPort", "DPort", "Trill", "DTG", "Tremolo", "Pizz", "DianG", "PaoG"]
     SUB_CLASSES, SUB_NAME = CLASS_NAMES[:7], "MA7"  # classes with >= 10 test events
     SPLIT_JSON = SPLIT_JSON or str(REPO / "data" / "splits" / "huqin" / "huqin_piece_split_s42.json")
+elif DATASET == "eg":
+    CLASS_NAMES = ["normal", "slide", "bend", "trill", "mute", "pull", "harmonic", "hammer", "tap"]
+    # >= 50 events and >= 10 of the 49 recordings (leaves out harmonic 19 / 5 and tap 33 / 2)
+    SUB_CLASSES, SUB_NAME = ["normal", "slide", "bend", "trill", "mute", "pull", "hammer"], "MA7"
+    assert SPLIT_JSON, "EG-Solo needs MUQLC_SPLIT"
 else:
     raise ValueError(DATASET)
 NUM_CLASSES = len(CLASS_NAMES)
@@ -153,7 +158,28 @@ class HuqinRecording(Recording):
         self._finish(ev)
 
 
+class EGSoloRecording(Recording):
+    """One EG-Solo clip: 24 kHz mono mix, technique events shifted by the per-recording offset (scripts/align_eg_solo.py)."""
+
+    def __init__(self, tid: str, offset: float):
+        import librosa
+        root = REPO / "datasets" / "EG_Solo"
+        self.id = tid
+        wav, _ = librosa.load(root / "audio" / f"{tid}.wav", sr=SR, mono=True)
+        self._set_wav(wav)
+        end, ev = self.n_samples / SR, []
+        with open(root / "tech_label" / f"{tid}.tsv") as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                on, off = float(r["start"]) + offset, float(r["end"]) + offset
+                if 0 <= on < end and off > on:  # notes shifted outside the clip are dropped
+                    ev.append((on, max(off, on + 1.0 / FPS), int(float(r["technique"]))))
+        self._finish(ev)
+
+
 def load_split(split: str) -> list[Recording]:
+    if DATASET == "eg":
+        off = json.loads((REPO / "data/splits/eg_solo/eg_solo_offsets.json").read_text())
+        return [EGSoloRecording(t, off[t]["offset"]) for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]]
     if DATASET == "huqin":
         return [HuqinRecording(t) for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]]
     if SPLIT_JSON:  # custom Tech99 split (cross-validation): files stay in their official folders

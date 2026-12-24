@@ -1,0 +1,104 @@
+{
+ "description": "eg 5-fold CV, fold 2, scripts/make_cv_folds.py seed 42",
+ "label_offsets": "data/splits/eg_solo/eg_solo_offsets.json",
+ "train_tracks": [
+  "20_1",
+  "20_11",
+  "20_16",
+  "20_19",
+  "20_2",
+  "20_4",
+  "20_5",
+  "20_7",
+  "20_8",
+  "50_1",
+  "50_12",
+  "50_17",
+  "50_19",
+  "50_2",
+  "50_24",
+  "50_25",
+  "50_26",
+  "50_28",
+  "50_33",
+  "50_35",
+  "50_36",
+  "50_39",
+  "50_4",
+  "50_40",
+  "50_41",
+  "50_42",
+  "50_44",
+  "50_46",
+  "50_48",
+  "50_49",
+  "50_6",
+  "gym_13",
+  "gym_19",
+  "gym_22",
+  "gym_9"
+ ],
+ "train_stats": {
+  "n": 35,
+  "minutes": 20.4,
+  "events": {
+   "normal": 1938,
+   "slide": 141,
+   "bend": 304,
+   "trill": 185,
+   "mute": 224,
+   "pull": 330,
+   "harmonic": 18,
+   "hammer": 251,
+   "tap": 8
+  }
+ },
+ "validation_tracks": [
+  "50_14",
+  "50_3",
+  "50_31",
+  "50_8"
+ ],
+ "validation_stats": {
+  "n": 4,
+  "minutes": 1.9,
+  "events": {
+   "normal": 146,
+   "slide": 18,
+   "bend": 30,
+   "trill": 33,
+   "mute": 6,
+   "pull": 5,
+   "harmonic": 0,
+   "hammer": 3,
+   "tap": 0
+  }
+ },
+ "test_tracks": [
+  "20_10",
+  "20_13",
+  "20_17",
+  "20_3",
+  "50_11",
+  "50_13",
+  "50_20",
+  "50_43",
+  "50_45",
+  "50_51"
+ ],
+ "test_stats": {
+  "n": 10,
+  "minutes": 5.3,
+  "events": {
+   "normal": 610,
+   "slide": 48,
+   "bend": 88,
+   "trill": 45,
+   "mute": 64,
+   "pull": 116,
+   "harmonic": 1,
+   "hammer": 64,
+   "tap": 25
+  }
+ }
+}

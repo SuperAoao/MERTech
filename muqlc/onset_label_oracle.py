@@ -39,6 +39,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root"); ap.add_argument("--cv", nargs="+"); ap.add_argument("--split", default="test")
     ap.add_argument("--seeds", nargs="+", default=["42", "123", "3407", "2026", "2027"]); ap.add_argument("--out", required=True)
+    ap.add_argument("--paired", action="store_true", help="with --cv: encoder seed = NoteHead seed")
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     tot = {s: {} for s in a.seeds}
@@ -48,7 +49,7 @@ def main():
             common.SPLIT_JSON = sp
         recs = load_split(a.split); feats = {}
         for s in a.seeds:
-            e = 42 if a.cv else s
+            e = 42 if a.cv and not a.paired else s
             run = Path(root) / f"onset_s{e}"; hd = run / f"note_head_s{s}"
             if e not in feats:
                 cache = pickle.load(open(run / "cache" / f"{a.split}.pkl", "rb"))

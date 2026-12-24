@@ -77,12 +77,14 @@ def build_labels_for_track(
     audio_samples: np.ndarray,
     tech_path: str,
     note_path: str,
+    offset: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Returns:
       tech_label:  (NUM_LABELS, T)
       pitch_label: (n_keys, T)
       onset_label: (1, T)  — rising edges of technique segments
+    offset (s) is added to every label time (scripts/align_eg_solo.py); notes starting outside the audio are dropped.
     """
     n_steps = int(FEATURE_RATE * len(audio_samples) / MERT_SAMPLE_RATE)
     n_keys = MAX_MIDI - MIN_MIDI + 1
@@ -91,6 +93,9 @@ def build_labels_for_track(
     onset_label = np.zeros((1, n_steps), dtype=np.int8)
 
     for start, end, tech_id in _parse_interval_tsv(tech_path, "technique"):
+        start, end = start + offset, end + offset
+        if start < 0:
+            continue
         if tech_id < 0 or tech_id >= NUM_LABELS:
             continue
         left = int(round(start * FEATURE_RATE))
@@ -103,6 +108,9 @@ def build_labels_for_track(
             onset_label[0, left:onset_right] = 1
 
     for start, end, midi in _parse_interval_tsv(note_path, "note"):
+        start, end = start + offset, end + offset
+        if start < 0:
+            continue
         if midi < MIN_MIDI or midi > MAX_MIDI:
             continue
         left = int(round(start * FEATURE_RATE))
@@ -174,6 +182,7 @@ def load_eg_solo_tracks(
     root: str = DATASET_ROOT,
     *,
     pad_chunks: bool = True,
+    offsets: Optional[Dict] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Load and chunk tracks.
@@ -192,7 +201,8 @@ def load_eg_solo_tracks(
     for track_id in tqdm(list(track_ids), desc="Loading EG_Solo"):
         track = resolve_track(track_id, root=root)
         wav = load_wav_mert_sr(track.audio_path)
-        tech, pitch, onset = build_labels_for_track(wav, track.tech_path, track.note_path)
+        tech, pitch, onset = build_labels_for_track(
+            wav, track.tech_path, track.note_path, offsets[track_id]["offset"] if offsets else 0.0)
         x_chunks = _chunk_wav(wav, pad=pad_chunks)
         y_chunks = _chunk_label(tech, pad=pad_chunks)
         yp_chunks = _chunk_label(pitch, pad=pad_chunks)
@@ -251,4 +261,7 @@ def load_eg_solo_split(
             f"Empty EG_Solo split {split!r} in {split_path} "
             f"(validation is unused; train with eval_split=test)"
         )
-    return load_eg_solo_tracks(track_ids, root=root, pad_chunks=pad_chunks)
+    offsets = None
+    if meta.get("label_offsets"):  # repo-relative JSON; splits without this key use the released label times
+        offsets = json.loads((Path(__file__).resolve().parents[1] / meta["label_offsets"]).read_text())
+    return load_eg_solo_tracks(track_ids, root=root, pad_chunks=pad_chunks, offsets=offsets)

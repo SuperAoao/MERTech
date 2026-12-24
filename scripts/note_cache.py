@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "function"))
 
 from experiment_config import (  # noqa: E402
+    _is_eg_solo_dataset,
     _is_huqin_dataset,
     apply_experiment_config,
     find_best_checkpoint,
@@ -47,6 +48,9 @@ def load_split(split):
     if _is_huqin_dataset(config_mod.DATASET):
         from load_data_huqin import load_huqin_split
         X, Y, _, Y_o = load_huqin_split(split, config_mod.SPLIT_FILE, pad_chunks=False)
+    elif _is_eg_solo_dataset(config_mod.DATASET):
+        from load_data_eg_solo import load_eg_solo_split
+        X, Y, _, Y_o = load_eg_solo_split(split, config_mod.SPLIT_FILE, pad_chunks=False)
     else:
         root = Path(config_mod.dataset_dir())
         X, Y, _, Y_o, _, _ = load(str(root / "data"), str(root / "labels"), [split], None, None, pad_chunks=False)

@@ -107,6 +107,8 @@ def main():
             pk = pickle.load(open(onset_dir / f"pred_{sp}.pkl", "rb"))
             recs = splits[sp]
             assert pk["ids"][: len(recs)] == [r.id for r in recs]
+            if DATASET == "eg":
+                continue  # 25 Hz frame scores only
             res.setdefault("ours_protocol_B2", {})[sp] = ours_protocol(recs, probs[("B2", sp)], pk["r"][: len(recs)])
             o = res["ours_protocol_B2"][sp]
             print(f"ours-protocol B2 {sp}: frame raw {100*o['frame_raw']['micro_f1']:.1f}/{100*o['frame_raw']['macro_f1']:.1f} "

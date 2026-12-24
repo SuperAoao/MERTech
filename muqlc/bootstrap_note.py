@@ -50,6 +50,7 @@ def main():
                     help="cross-validation: <fold root>=<split json> per fold; tracks of all folds are pooled. "
                          "Runs are <fold root>/onset_s42/note_head_s<seed> (one encoder, several NoteHead seeds)")
     ap.add_argument("--paired", action="store_true", help="with --cv: encoder seed = NoteHead seed (onset_s<s>/note_head_s<s>)")
+    ap.add_argument("--piece", action="store_true", help="HuQin: resample pieces (all parts / instrument versions together) instead of recordings")
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     C = {m: [] for m in METHODS}
@@ -86,10 +87,12 @@ def main():
       for m in METHODS:
           C[m].append(np.concatenate(fold_counts[m]))
     T = len(all_ids); rng = np.random.default_rng(0)
-    w = np.stack([np.bincount(r, minlength=T) for r in rng.integers(0, T, size=(a.n, T))])
+    g = np.unique([t.split("/")[1].rsplit("-part", 1)[0] for t in all_ids], return_inverse=True)[1] if a.piece else np.arange(T)
+    G = int(g.max()) + 1
+    w = np.stack([np.bincount(r, minlength=G) for r in rng.integers(0, G, size=(a.n, G))])[:, g]
     obs = {m: scores(np.stack(C[m]).sum(1)) for m in METHODS}
     bs = {m: scores(np.einsum("bt,stcm->bscm", w, np.stack(C[m]))) for m in METHODS}
-    res = {"unit": "track", "split": a.split, "n_tracks": T, "n_boot": a.n, "seeds": a.seeds,
+    res = {"unit": "piece" if a.piece else "track", "n_units": G, "split": a.split, "n_tracks": T, "n_boot": a.n, "seeds": a.seeds,
            "per_seed": {m: {k: v.tolist() for k, v in obs[m].items()} for m in METHODS}, "per_class_f1": {m: {c: float(np.mean([2 * x[:, i, 0].sum() / max(x[:, i, 1:].sum(), 1) for x in C[m]]))
                                for i, c in enumerate(CLASS_NAMES)} for m in METHODS},
            "precision_recall_micro": {m: [float(np.mean([x[..., 0].sum() / max(x[..., 2].sum(), 1) for x in C[m]])),

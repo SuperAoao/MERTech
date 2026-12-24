@@ -813,6 +813,8 @@ test event MI / MA-T 或 MA7，5 seed 均值：
 
 ### 4.19 主结论检验：音符级读出 vs 逐帧读出（12-24，MERT，官方划分，5 seed，不训练）
 
+> **HuQin 的差值被 checkpoint 选择放大，且本节是事后检验，必须与 4.21 一起引用。**
+
 `scripts/bootstrap_readout.py`，按曲目配对 bootstrap 10000 次，双侧；结果 `experiments/analysis/bootstrap_readout_mert_*.json`。主要比较是**投票 − 逐帧**：同一个 baseline 模型，只换读出方式。NoteHead − 逐帧同时换了模型（note_or）。
 
 | 数据集（test） | 指标 | 投票 − 逐帧 | NoteHead − 逐帧 |
@@ -833,3 +835,25 @@ test event MI / MA-T 或 MA7，5 seed 均值：
 - **影响**：此前所有 EG-Solo 结果（`runs/eg_solo/2026-*`）用的是未校正标注，**作废，不能引用**。
 - **修正**：`scripts/align_eg_solo.py` 用标注音高处的 CQT 能量加 onset 处的起音强度估计每首的偏移，不用模型，也不看技法标签。保留 49 / 72 首、27.6 分钟；剔除的是偏移有歧义或前后不一致的曲目。保留标准在训练前写定，但在看过各首的偏移统计之后。偏移是估计值，不是人工核对的。
 - 旧配置把它写成二胡，实为电吉他独奏加伴奏。5 折划分 `data/splits/eg_solo/cv5_s42_fold*.json`，方案见 `plan_1224_3day.md`。
+
+### 4.21 对 4.19 的更正：checkpoint 选择、曲目聚类、检验的性质（12-24）
+
+`scripts/bootstrap_readout_ckpt.py`，结果 `experiments/analysis/readout_ckpt_*.json`、`onset_label_oracle_mert_last_ckpt_test.json`。**引用 4.19 的 HuQin 差值时必须同时给出本节。**
+
+**1. checkpoint 选择放大了 HuQin 的差值。** checkpoint 按 val 帧 F1 选，HuQin 常选中较早的 epoch（170–990），那时逐帧读出的 event 分数还很低。改用最后一个 epoch（不做任何选择；目前只有 seed 42 / 2026 / 2027 有权重）：
+
+| HuQin test，MERT，同样 3 个 seed | 逐帧 MI / MA10 / MA7 | 投票 MI / MA10 / MA7 | 投票 − 逐帧 MI | MA10 | MA7 |
+|---|---|---|---|---|---|
+| 选中的 checkpoint | 61.4 / 33.8 / 47.1 | 79.2 / 49.2 / 68.2 | +17.92 [+14.32, +21.37] | +15.42 [+12.77, +17.51] | +21.10 [+17.04, +23.67] |
+| **最后一个 epoch** | 76.4 / 42.9 / 61.3 | 79.7 / 48.1 / 68.7 | **+3.38 [+2.56, +4.40]** | **+5.22 [+2.18, +6.22]** | **+7.45 [+3.11, +8.88]** |
+
+- 区间按 12 段录音重采样。最后一个 epoch 上差值仍全部为正（12/12 段、7/7 首曲目、3/3 seed）；val 为 MI +3.19、MA10 +3.68、MA7 +5.17。
+- 投票对 checkpoint 不敏感：5 个 seed 选中的 checkpoint 上 MI 79.1–80.1，最后一个 epoch 79.5–80.0；逐帧读出为 48.4–74.3 和 76.2–76.5。
+- **可以主张**：音符级读出更准，而且对 checkpoint 的选择稳健。**不能主张**：换读出方式本身带来约 20 点提升。
+- Tech99（只有 seed 42）：选中 MI +0.76 / MA-T +5.01（p 0.11），最后一个 epoch MI +0.83 / MA-T +3.79。其余 seed 待补。
+
+**2. 按曲目（piece）重采样。** HuQin test 的 12 段只来自 7 首曲目（val 9 段、5 首）。选中的 checkpoint、5 seed：MI +20.05 [+17.57, +22.00]，MA10 +18.22 [+13.42, +20.60]，MA7 +24.21 [+19.17, +27.13]。最后一个 epoch、3 seed：MI +3.38 [+2.60, +3.87]，MA7 +7.45 [+3.10, +8.54]。7 个聚类太少，bootstrap 区间偏窄，**不要报告 p < 0.001**；符号检验在 7 首中最小只能得到双侧 p = 0.016（7/7 为正，正好达到）。
+
+**3. 4.19 是事后检验。** 它在看过这些模型的 test 结果之后才定下，不能写成预先设定的比较。启动前写定的比较见 `plan_1224_3day.md`。
+
+**4. 4.18 的结论复查。** 最后一个 epoch 上给出标注 onset：HuQin 逐帧 MI 76.4 → **64.5**，投票 79.7 → **91.0**；Tech99 逐帧 91.5 → 85.8，投票 92.3 → 93.2。逐帧读出仍不能利用正确的 onset，这一点不受 checkpoint 影响。但 4.18 中"HuQin 逐帧读出只有约 60、换成音符级读出就到约 80"只对选中的 checkpoint 成立。

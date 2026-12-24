@@ -12,3 +12,9 @@
    - 9 类；MA7 只算事件 ≥ 50 且曲目 ≥ 10 的 7 类（去掉 harmonic、tap）。5 折，5 seed，超参数与 Tech99 相同，onset 头均匀采样。
    - MuQ-LC 主要比较：投票 − 规则解码器、NoteHead − 投票，MA7。
    - MERT：每折训练 baseline 和 note_or 各 1 个（seed 42，协议同 huqin_lrfix）。主要比较：投票 − 逐帧（同一模型），MA7 与 MI。
+
+## 补充（12-24 20:05，EG-Solo MERT 还没有任何 test 结果，见 RESULTS 4.21）
+
+- EG-Solo MERT 的投票 − 逐帧在两种权重上都报告：最后一个 epoch（主要，不受 checkpoint 选择影响）和按 val 帧 F1 选中的 checkpoint。第 1 个模型的 val 曲线此时已经产生，test 没有看过。
+- 第 1 项（MERT 官方划分）是事后检验，不是预先设定的比较。
+- HuQin 5 折除按录音外，按 piece（29 个）重采样的结果一并报告。

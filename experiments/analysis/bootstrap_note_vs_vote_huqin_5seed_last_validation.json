@@ -1,0 +1,78 @@
+{
+  "unit": "track",
+  "split": "validation",
+  "n_tracks": 9,
+  "n_boot": 10000,
+  "seeds": [
+    "42",
+    "2026",
+    "2027",
+    "2028",
+    "2029"
+  ],
+  "per_seed": {
+    "42": {
+      "vote": 0.6371568217203999,
+      "note_or": 0.6002796554037018
+    },
+    "2026": {
+      "vote": 0.585813203249743,
+      "note_or": 0.6227984926816298
+    },
+    "2027": {
+      "vote": 0.6156995217208163,
+      "note_or": 0.6054108952562197
+    },
+    "2028": {
+      "vote": 0.6054936186490062,
+      "note_or": 0.6236027617593095
+    },
+    "2029": {
+      "vote": 0.6410451046531156,
+      "note_or": 0.6346881106981286
+    }
+  },
+  "diff_mean_seeds": 0.0003143291611816812,
+  "ci95": [
+    -0.015693094942674388,
+    0.01892322961303148
+  ],
+  "p_one_sided": 0.5557,
+  "p_two_sided": 1.0,
+  "per_seed_ci95": {
+    "42": [
+      -0.08412937306786533,
+      0.00360671298924931
+    ],
+    "2026": [
+      -0.001534011857185863,
+      0.09252452204852236
+    ],
+    "2027": [
+      -0.04983565948318241,
+      0.009700727280918198
+    ],
+    "2028": [
+      -0.011229152702040982,
+      0.04762599063321408
+    ],
+    "2029": [
+      -0.04991956327784202,
+      0.021856898721270765
+    ]
+  },
+  "per_seed_p_one_sided": {
+    "42": 0.948,
+    "2026": 0.0296,
+    "2027": 0.8025,
+    "2028": 0.132,
+    "2029": 0.6684
+  },
+  "pairs": [
+    "42:runs/huqin/huqin_lrfix/mertech_baseline_s42:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s42:last_model",
+    "2026:runs/huqin/huqin_lrfix/mertech_baseline_s2026:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2026:last_model",
+    "2027:runs/huqin/huqin_lrfix/mertech_baseline_s2027:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2027:last_model",
+    "2028:runs/huqin/huqin_lrfix/mertech_baseline_s2028:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2028:last_model",
+    "2029:runs/huqin/huqin_lrfix/mertech_baseline_s2029:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2029:last_model"
+  ]
+}

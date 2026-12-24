@@ -1,0 +1,78 @@
+{
+  "unit": "track",
+  "split": "test",
+  "n_tracks": 12,
+  "n_boot": 10000,
+  "seeds": [
+    "42",
+    "2026",
+    "2027",
+    "2028",
+    "2029"
+  ],
+  "per_seed": {
+    "42": {
+      "vote": 0.6905873282158643,
+      "note_or": 0.6935451935627434
+    },
+    "2026": {
+      "vote": 0.6922515252809364,
+      "note_or": 0.7271723395696524
+    },
+    "2027": {
+      "vote": 0.6795119591775164,
+      "note_or": 0.6808930287108476
+    },
+    "2028": {
+      "vote": 0.6778325426713868,
+      "note_or": 0.6770129384907327
+    },
+    "2029": {
+      "vote": 0.7049633061513975,
+      "note_or": 0.6786726771801385
+    }
+  },
+  "diff_mean_seeds": 0.002429903203402639,
+  "ci95": [
+    -0.012233473138748849,
+    0.042122366515793326
+  ],
+  "p_one_sided": 0.2617,
+  "p_two_sided": 0.5234,
+  "per_seed_ci95": {
+    "42": [
+      -0.013833406959401376,
+      0.031838199795561205
+    ],
+    "2026": [
+      -0.0051147658177542075,
+      0.061554151314064456
+    ],
+    "2027": [
+      -0.026642917510155406,
+      0.1442164764416602
+    ],
+    "2028": [
+      -0.04327286733952255,
+      0.030024699498993467
+    ],
+    "2029": [
+      -0.039356925961195034,
+      0.027639343550792124
+    ]
+  },
+  "per_seed_p_one_sided": {
+    "42": 0.3323,
+    "2026": 0.0623,
+    "2027": 0.4605,
+    "2028": 0.57,
+    "2029": 0.8539
+  },
+  "pairs": [
+    "42:runs/huqin/huqin_lrfix/mertech_baseline_s42:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s42:last_model",
+    "2026:runs/huqin/huqin_lrfix/mertech_baseline_s2026:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2026:last_model",
+    "2027:runs/huqin/huqin_lrfix/mertech_baseline_s2027:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2027:last_model",
+    "2028:runs/huqin/huqin_lrfix/mertech_baseline_s2028:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2028:last_model",
+    "2029:runs/huqin/huqin_lrfix/mertech_baseline_s2029:last_model:runs/huqin/huqin_lrfix/mertech_baseline_note_or_s2029:last_model"
+  ]
+}

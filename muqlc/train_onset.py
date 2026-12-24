@@ -44,6 +44,9 @@ def parse():
     ap.add_argument("--bs", type=int, default=2)
     ap.add_argument("--epochs", type=int, default=24)
     ap.add_argument("--patience", type=int, default=5)
+    ap.add_argument("--sampling", default="uniform", choices=["uniform", "paper"],
+                    help="paper (App. C): windows drawn with weight 1 + 2 I[yaozhi] + 0.7 I[merged] + 0.4 I[dianyin] "
+                         "(with replacement: ASSUMPTION), validation at epoch 1, every second epoch and the last one")
     ap.add_argument("--max_recs", type=int, default=0)
     ap.add_argument("--tune_grid", default="full", choices=["full", "small"])
     return ap.parse_args()
@@ -104,13 +107,15 @@ def main():
     (out / "rarity.json").write_text(json.dumps({"n_c": n_c.tolist(), "rho_c": rho_c.tolist()}, indent=2))
 
     # training windows
-    items = []
+    items, win_w = [], []
     for r, c in zip(splits["train"], cache["train"]):
         q = onset_target(r.onsets, r.n_frames); rho = onset_rarity(r.onsets, r.n_frames, rho_c)
         for f0, nv, h in c["wins"]:
             qq = np.zeros(WT, np.float32); rr = np.ones(WT, np.float32); vv = np.zeros(WT, bool)
             qq[:nv] = q[f0:f0 + nv]; rr[:nv] = rho[f0:f0 + nv]; vv[:nv] = True
             items.append((h, qq, rr, vv))
+            cs = {c for t, c in r.onsets if f0 <= int(t * 25) < f0 + nv}
+            win_w.append(1 + 2 * (5 in cs) + 0.7 * (4 in cs) + 0.4 * (6 in cs))  # Tech99 class order
     print(f"train windows: {len(items)}  rho_c: {np.round(rho_c, 2).tolist()}", flush=True)
 
     head = OnsetHead().to(dev)
@@ -122,6 +127,8 @@ def main():
     for ep in range(a.epochs):
         head.train()
         rng = random.Random(a.seed * 1000 + ep); idx = list(range(len(items))); rng.shuffle(idx)
+        if a.sampling == "paper":
+            idx = rng.choices(range(len(items)), weights=win_w, k=len(items))
         ls = []
         for i in range(0, len(idx), a.bs):
             b = [items[j] for j in idx[i:i + a.bs]]
@@ -131,6 +138,8 @@ def main():
             opt.zero_grad(set_to_none=True); loss.backward()
             torch.nn.utils.clip_grad_norm_(head.parameters(), 1.0); opt.step()
             ls.append(loss.item())
+        if a.sampling == "paper" and ep % 2 == 0 and ep not in (0, a.epochs - 1):
+            continue  # validate at epochs 1, 2, 4, 6, ... (1-based) and the last one
         head.eval()
         r_list = [onset_probs(head, c, r.n_frames) for r, c in zip(va, vc)]
         ests = D.decode(r_list, [c["p"] for c in vc], D.DEFAULT)

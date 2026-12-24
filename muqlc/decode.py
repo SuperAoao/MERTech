@@ -13,6 +13,7 @@ empty post window -> nearest frame within 60 ms else skip, empty pre window -> 0
 from __future__ import annotations
 
 import itertools
+import os
 
 import numpy as np
 
@@ -25,6 +26,11 @@ DMINUS_MS = [0, 20, 40, 60]
 ETAS = [round(0.05 + 0.025 * i, 3) for i in range(37)]
 WIN = 0.16
 MARGIN = 0.08
+# NMS boundary. The paper only says "80-ms NMS". ge (default since 2026-12-24): peaks >= 80 ms apart are both kept.
+# gt: the gap must exceed 80 ms, i.e. >= 3 frames = 120 ms at 25 Hz; this removed dense glissando onsets
+# (RESULTS 4.17). Runs made before 4.17 used gt: set MUQLC_NMS=gt to re-evaluate them.
+NMS_RULE = os.environ.get("MUQLC_NMS", "ge")
+assert NMS_RULE in ("ge", "gt"), NMS_RULE
 
 
 def tframe(t):
@@ -40,8 +46,9 @@ def candidates(r: np.ndarray, theta: float, nms_s: float) -> np.ndarray:
     pk = np.where((r >= theta) & (r >= left) & (r > right))[0]
     order = pk[np.argsort(-r[pk], kind="stable")]
     keep = []
+    gap = round(nms_s * FPS) + (NMS_RULE == "gt")  # minimum kept distance in frames
     for t in order:
-        if all(abs(t - k) / FPS > nms_s for k in keep):
+        if all(abs(t - k) >= gap for k in keep):
             keep.append(t)
     return np.sort(tframe(np.array(keep, dtype=np.int64)))
 

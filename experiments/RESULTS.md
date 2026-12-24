@@ -208,6 +208,8 @@ MERTech 原文那一行中，"原始"两列取自原文中没有后处理的 IPT
 
 ### 4.7 MuQ-LC 复现（arXiv 2611.37483v1，s42，`runs/guzheng/muqlc_repro/`，`eval_s42.json`）
 
+> **已更新（12-24）**：本节 MuQ-LC 的 event 数字用了有偏差的 NMS，以 §4.17 为准；MERT 和 frame 数字不受影响。
+
 按原文协议：25 Hz 帧，frame MA 取 0.5 阈值，event 用 onset head 加解码器，容差 50 ms，一对一匹配。
 
 | 阶段 | val frame MA / MI | test frame MA / MI | 原文 s42 test frame MA | 原文 3 seed 均值 |
@@ -470,6 +472,8 @@ onset_only 的 test event per-class：Normal 84.0、Vibrato 77.5、UPort 66.3、
 
 ### 4.11 MuQ-LC + NoteHead（12-21，post hoc，`muqlc/note_head.py`）
 
+> **已更新（12-24）**：本节 MuQ-LC 的 event 数字用了有偏差的 NMS，以 §4.17 为准；MERT 和 frame 数字不受影响。
+
 在冻结的 MuQ-LC 编码器（B1 best，18 s 窗口、6 s 步长，重叠窗口取平均得到逐帧 1024 维特征）上训练 NoteHead（结构同 MERT 版：attention + mean + max 池化 + log 长度，hidden 256）。训练用标注 onset 切出的音符（音符长度上限 3 s），40 个 epoch，AdamW lr 1e-3，按 validation event MA 选 epoch。解码时 onset 侧完全沿用 MuQ-LC 自己的 onset 峰值 + NMS（decoder.json），只把每类的接受规则（Eq. 18–20 的窗口比较）换成"NoteHead 概率 ≥ η'_c"，η'_c 在 validation 上逐类调。另加一个免训练的对照：音符内 seg_active 投票（同一组候选 onset，阈值同样在 validation 上调）。指标用 MuQ-LC 自己的 event 口径（25 Hz，50 ms，逐类一对一）。训练很快：每个 epoch 约 1 秒，整次约 1 分钟。
 
 s42（MuQ-LC 复现 run，best 第 25 个 epoch），event MI / MA / MA-T：
@@ -539,6 +543,8 @@ event MI / MA / MA-T：
 
 ### 4.12 NoteHead 有没有必要：事后训练、与投票融合、赢在哪里（12-22）
 
+> **已更新（12-24）**：本节 MuQ-LC 的 event 数字用了有偏差的 NMS，以 §4.17 为准；MERT 和 frame 数字不受影响。
+
 所有方案在看 test 之前定好，全部 seed 都报告；选择只用验证集。
 
 **(1) 冻结 MERT 上事后训练 NoteHead**（`scripts/posthoc_note.py train --feat --no_vote --segs mix`，按 val event 子集 MA 选 epoch；`--no_vote` 是 12-22 新加的，和 MuQ-LC 版一样不输入投票结果）。s42 先试了默认设置（从投票出发学修正量）：HuQin test 68.8 对投票 68.7，没有收益，所以改用 `--no_vote`。test event 子集 MA（投票 / 事后 NoteHead）：
@@ -582,6 +588,8 @@ event MI / MA / MA-T：
 - 融合只在 MuQ-LC 上有小幅收益，不作为主方法。
 
 ### 4.13 Tech99 5 seed 收齐，全部改为按曲目检验（12-23）
+
+> **已更新（12-24）**：本节 MuQ-LC 的 event 数字用了有偏差的 NMS，以 §4.17 为准；MERT 和 frame 数字不受影响。
 
 s2028 / s2029 由 8GPU 跑完并同步（commit 5fbda5a，工作区干净）。checkpoint：baseline s2028 best_e_1410、s2029 best_e_470；note_or s2028 best_e_935、s2029 best_e_140。
 
@@ -632,6 +640,8 @@ MuQ-LC NoteHead − 规则解码器：test MA-T +3.80 [+1.43, +5.92] p 0.001，M
 
 ### 4.14 NoteHead 消融（12-24，冻结 MuQ-LC 特征，5 seed，方案见 `plan_1224_three_experiments.md`）
 
+> **已更新（12-24）**：本节 MuQ-LC 的 event 数字用了有偏差的 NMS，以 §4.17 为准；MERT 和 frame 数字不受影响。
+
 `muqlc/run_1224.sh` 第 1 部分，汇总 `muqlc/ablate_summary.py` → `experiments/analysis/note_head_ablation.json`。full 与 4.11 的结果逐位一致。这里只重训 NoteHead，编码器和 frame 输出不变，所以只列 event。均值 ± 样本标准差，括号内为与 full 按 seed 配对的差值。
 
 | 变体 | val MI / MA / MA-T | test MI | test MA | test MA-T | test P / R |
@@ -650,6 +660,8 @@ MuQ-LC NoteHead − 规则解码器：test MA-T +3.80 [+1.43, +5.92] p 0.001，M
 - test per-class（vibrato / plucks / UP / DP / glissando / tremolo / PN）：full 89.2 / 97.5 / 94.0 / 90.5 / 68.5 / 37.2 / 75.3；att 88.7 / 97.7 / 94.3 / 85.2 / 67.3 / 34.1 / 77.4；mean 89.5 / 97.7 / 94.4 / 88.8 / 67.2 / 36.5 / 73.7；max 89.0 / 97.7 / 93.9 / 91.1 / 67.9 / 42.9 / 74.9；nolen 89.0 / 97.5 / 94.6 / 90.3 / 68.0 / 36.8 / 74.3；pred 89.4 / 97.8 / 93.5 / 88.8 / 68.5 / 39.0 / 75.5；mix 89.4 / 97.9 / 93.8 / 87.6 / 67.6 / 41.6 / 71.2。
 
 ### 4.15 Tech99 按曲目 5 折交叉验证（12-24，MuQ-LC，99 首各测一次）
+
+> **已更新（12-24）**：本节 MuQ-LC 的 event 数字用了有偏差的 NMS，以 §4.17 为准；MERT 和 frame 数字不受影响。
 
 方案开跑前写在 `plan_1224_three_experiments.md`：每折从预训练 MuQ 重新训练 B0 / B1 / onset 头（seed 42，train 69–70 首），解码器和阈值在该折 val（10 首）上调，NoteHead 5 个 seed。99 首测试结果合并计数。结果 `experiments/analysis/bootstrap_muqlc_cv5_{test,validation}.json`，运行目录 `runs/tech99_cv5/fold{0..4}`。
 
@@ -690,6 +702,8 @@ test event（合并 99 首；NoteHead / 融合为 5 个 NoteHead seed 的均值 
 
 ### 4.16 HuQin 上的 MuQ-LC（12-24，10 类，5 seed：42 / 123 / 3407 / 2026 / 2027，共用 B0_s42）
 
+> **已更新（12-24）**：本节 MuQ-LC 的 event 数字用了有偏差的 NMS，以 §4.17 为准；MERT 和 frame 数字不受影响。
+
 超参数与 Tech99 完全相同，划分与 MERT HuQin 相同（test 12 首）。目录 `runs/huqin_muqlc`，检验 `experiments/analysis/bootstrap_muqlc_huqin_5seed_{test,validation}.json`。
 
 event（MuQ-LC 协议：25 Hz、50 ms、整首匹配），均值 ± 样本标准差：
@@ -721,3 +735,78 @@ frame test（NoteHead 不改变 frame 输出）：25 Hz B2 MI / MA10 / MA7 86.74
 - **MuQ-LC 没有让 HuQin 的 event 更好**：MERT note_or 为 MI 80.5 / MA7 70.3，MuQ-LC + NoteHead 为 76.5 / 67.9。两边事件协议不同（75 Hz 5 s 切块对 25 Hz 整首），只能粗略对照；没有证据表明它的 onset 头缓解了 HuQin 的 onset 瓶颈。frame MA7 也略低（原始 77.1，MERT 约 79）。
 
 **四组设置汇总：NoteHead − 投票（event 子集 MA，test）**：MuQ-LC Tech99 5 折 +2.37（p 0.0004），MuQ-LC HuQin +1.86（p 0.10），MERT HuQin +0.76（p 0.19），MERT Tech99 +0.91（p 0.81）。点估计都为正，只有 99 首的交叉验证显著。
+
+### 4.17 MuQ-LC 的 NMS 修正与全部重跑（12-24，**取代 4.7、4.11–4.16 中所有 MuQ-LC 的 event 数字**）
+
+方案 `experiments/plan_1224_nms_fix.md`，脚本 `muqlc/run_nms80.sh`，目录 `runs/muqlc_nms80/`，结果 `experiments/analysis/bootstrap_muqlc_nms80_{tech99,cv5,huqin}_{test,validation}.json`、`note_head_ablation_nms80.json`。编码器和 frame 数字不变。
+
+**原因**：原文写 "80-ms NMS"，没写边界。旧代码要求候选间隔 > 80 ms，25 Hz 下实际是 ≥ 120 ms。训练集 95% 的 glissando 相邻间隔小于 120 ms，候选 onset 被删，test glissando 只有 69.0（原文 87.66）。现在间隔 ≥ 80 ms 就保留。另外按原文附录 C 加上训练窗口加权采样和验证间隔（按预定规则只看 val 选定：83.70 对 83.53）。旧结果可用 `MUQLC_NMS=gt` 复现。
+
+**与原文对照（规则解码器）**：见下表。只取原文的 3 个 seed（42 / 123 / 3407）时，新实现 test 为 92.38 / 79.61，加 NoteHead 为 94.67 / 81.81。val 已达到原文水平，test 仍低约 1–2 点，差在 UP、DP、PN 等小类。注意：决定 NMS 边界时已经看过 test，依据是训练集间隔和 val，但不能说 test 完全未参与。
+
+| | val event MA | test event MI / MA |
+|---|---|---|
+| 原文，3 seed | 83.06 | 92.74 / 81.06 |
+| 旧实现，5 seed | 81.13 | 91.60 / 76.54 |
+| 新实现，5 seed | 83.70 | 92.13 / 79.41 |
+| 新实现 + NoteHead，5 seed | 88.62 | 94.64 / 82.00 |
+
+**event，test（均值 ± 样本标准差；CV 的规则解码器和投票只有一个值）**
+
+| 设置 | 方法 | MI | MA（HuQin 为 MA10） | MA-T / MA7 | P / R |
+|---|---|---|---|---|---|
+| Tech99 官方，10 首 | 规则解码器 | 92.13 ± 0.42 | 79.41 ± 1.20 | 85.28 ± 0.22 | 90.8 / 93.5 |
+| | 投票 | 94.11 ± 0.31 | 80.15 ± 1.07 | 87.02 ± 0.83 | 94.2 / 94.1 |
+| | NoteHead | 94.64 ± 0.40 | 82.00 ± 0.71 | 89.60 ± 0.67 | 94.6 / 94.6 |
+| Tech99 5 折，99 首 | 规则解码器 | 92.27 | 75.36 | 80.17 | 91.5 / 93.0 |
+| | 投票 | 93.04 | 76.61 | 81.46 | 92.5 / 93.6 |
+| | NoteHead | 93.60 ± 0.17 | 77.06 ± 0.51 | 83.62 ± 0.43 | 93.4 / 93.8 |
+| HuQin，12 首 | 规则解码器 | 75.21 ± 1.03 | 48.09 ± 2.10 | 65.16 ± 2.40 | 72.0 / 78.8 |
+| | 投票 | 77.22 ± 0.96 | 48.01 ± 2.67 | 66.28 ± 3.54 | 79.1 / 75.5 |
+| | NoteHead | 79.06 ± 1.17 | 51.69 ± 3.21 | 67.42 ± 3.61 | 80.2 / 77.9 |
+
+per-class test（规则解码器 / 投票 / NoteHead）：
+- 官方：vibrato 85.5 / 87.5 / 89.6，plucks 95.6 / 97.6 / 97.8，UP 90.8 / 93.6 / 92.9，DP 86.8 / 83.0 / 93.3，glissando 89.6 / 90.9 / 89.0，tremolo 44.2 / 38.9 / 36.4，PN 63.3 / 69.5 / 74.9。
+- 5 折：vibrato 82.0 / 83.5 / 84.7，plucks 95.9 / 96.7 / 97.0，UP 90.4 / 90.4 / 91.8，DP 83.4 / 84.7 / 88.5，glissando 89.1 / 89.5 / 89.0，tremolo 46.5 / 47.5 / 37.7，PN 40.3 / 44.0 / 50.7。
+- HuQin：Normal 81.8 / 83.6 / 84.0，Vibrato 71.8 / 73.6 / 76.5，UPort 60.7 / 62.5 / 66.1，DPort 60.9 / 64.5 / 69.2，Trill 73.3 / 72.4 / 80.7，DTG 42.6 / 48.6 / 41.6，Tremolo 65.1 / 58.7 / 53.9，Pizz 2.9 / 0 / 31.6，DianG 21.9 / 16.1 / 13.3，PaoG 0 / 0 / 0。
+
+**按曲目配对 bootstrap（10000 次，双侧），MA-T / MA7**
+
+| 设置 | NoteHead − 投票 | NoteHead − 规则解码器 | 投票 − 规则解码器 |
+|---|---|---|---|
+| **5 折，99 首（预定主要比较）** | **+2.15 [+0.93, +3.52] p < 0.001** | +3.45 [+2.19, +4.79] p < 0.001 | +1.29 [+0.31, +2.27] p 0.009 |
+| 官方，10 首 | +2.58 [−0.32, +13.54] p 0.071 | +4.32 [+0.73, +7.16] p 0.025 | +1.75 [−11.31, +4.07] p 0.25 |
+| HuQin，12 首 | +1.14 [−2.12, +4.77] p 0.49 | +2.26 [−0.88, +12.02] p 0.19 | +1.12 [+0.23, +7.62] p 0.014 |
+
+- **主要结论不变**：5 折上 NoteHead 仍显著高于投票，5 折全部为正（+2.8 / +1.7 / +3.3 / +0.5 / +1.8）；MI +0.56（p < 0.001）；含 tremolo 的 MA +0.45（p 0.59），tremolo 47.5 → 37.7。
+- **变弱的**：官方划分 NoteHead − 投票由 p 0.036 变为 0.071；HuQin NoteHead − 规则解码器的 MA7 由 p 0.004 变为 0.19（MI +3.85，p < 0.001，仍显著）；HuQin NoteHead − 投票 MA7 由 +1.86 变为 +1.14，val 为 −0.56。
+- **变强的**：5 折上投票 − 规则解码器现在显著。
+- HuQin 的 MA10 差值仍主要来自 Pizz（test 4 个事件），不能引用。
+
+**消融（官方划分，test MI / MA / MA-T；val MA-T）**：full 94.64 / 82.00 / 89.60（88.53）；att 94.61 / 80.88 / 88.59（88.22）；mean 94.63 / 81.50 / 88.68（88.29）；max 94.62 / 81.95 / 88.96（88.99）；nolen 94.56 / 81.81 / 89.03（88.49）；pred 94.73 / 81.92 / 89.55（88.18）；mix 94.55 / 80.88 / 88.88（88.47）。val 上最大差距 0.8，仍是"对设计选择不敏感"。
+
+### 4.18 错误分解：onset 还是类别读出（12-24，不训练）
+
+`scripts/onset_label_oracle.py`（MERT）、`muqlc/onset_label_oracle.py`（MuQ-LC），结果 `experiments/analysis/onset_label_oracle_*_test.json`。阈值沿用报告值，没有重调。"标注类别"：每个预测 onset 一对一匹配 50 ms 内的标注 onset，赋予标注类别，匹配不上的丢弃，即只由 onset 决定的上限。MERT 为 75 Hz、5 s 切块，MuQ-LC 为 25 Hz、整首匹配，两者不可直接比较。
+
+test event MI / MA-T 或 MA7，5 seed 均值：
+
+| 设置 | 读出 | 预测 onset | 标注 onset | 预测 onset + 标注类别 |
+|---|---|---|---|---|
+| MERT HuQin | 逐帧 | 59.5 / 45.3 | 61.0 / 53.7 | 93.8 / 94.2 |
+| | 投票 | 79.6 / 69.5 | 90.6 / 83.6 | |
+| | NoteHead | 80.5 / 70.3 | 92.6 / 83.1 | 94.0 / 94.5 |
+| MERT Tech99 | 逐帧 | 91.5 / 77.7 | 86.1 / 68.7 | 99.4 / 99.5 |
+| | 投票 | 92.1 / 81.1 | 93.1 / 81.6 | |
+| | NoteHead | 91.7 / 82.0 | 93.0 / 83.2 | 99.5 / 99.7 |
+| MuQ-LC HuQin | 规则解码器 | 75.2 / 65.2 | 85.5 / 75.2 | 92.3 / 93.6 |
+| | 投票 | 77.2 / 66.3 | 88.5 / 79.4 | |
+| | NoteHead | 79.1 / 67.4 | 92.9 / 82.0 | |
+| MuQ-LC Tech99 5 折 | 规则解码器 | 92.3 / 80.2 | 92.7 / 81.1 | 99.4 / 98.7 |
+| | 投票 | 93.0 / 81.5 | 93.8 / 83.0 | |
+| | NoteHead | 93.6 / 83.6 | 94.3 / 84.9 | |
+
+- **逐帧读出是 HuQin 上的主要瓶颈**：给出完全正确的 onset，MERT 逐帧读出的 MI 也只有 61.0；不动 onset、只换成音符级读出就到约 80。
+- **MERT Tech99 逐帧读出在标注 onset 下反而更差**（91.5 → 86.1）：帧激活常比标注 onset 晚亮，说明逐帧读出依赖预测 onset 与激活碰巧对齐。音符级读出没有这个问题。
+- **换成音符级读出后，剩余错误的来源因数据集而异**：Tech99 主要是类别判错（标注 onset 只再提高约 1 点，标注类别接近 99）；HuQin 上两者都重要。
+- "标注类别"同时去掉了多余的预测 onset，是上限，不是可达到的结果；两种替换的增益不能相加。

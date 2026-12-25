@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 G=$HOME/miniconda3/envs/guzheng/bin/python; N=runs/goat; A=experiments/analysis; mkdir -p $N; export CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=8
 log() { echo "$(date -Iseconds) $*" >> $N/_events.log; }
 for w in ${WAIT:-}; do while tmux has-session -t "=$w" 2>/dev/null; do sleep 60; done; done
-log "START goat mert seeds $*"; ok=()
+log "START goat mert seeds $*"
 for s in "$@"; do
   R=$N/goat/mertech_baseline_s$s
   # train.py needs a clean tree; a training job needs about 8.5 GB
@@ -15,7 +15,8 @@ for s in "$@"; do
   grep -q '"status": "finished"' $R/run_meta.json 2>/dev/null || { log "FAILED goat mertech_baseline s$s"; continue; }
   "$G" -c "import torch; x=torch.load('$R/last.pt', map_location='cpu'); print('epoch', x['epoch']); torch.save(x['model'], '$R/last_model')" >> $N/_cache.log 2>&1 &&
   "$G" scripts/note_cache.py --run $R --splits validation test >> $N/_cache.log 2>&1 &&
-  "$G" scripts/note_cache.py --run $R --checkpoint last_model --splits validation test >> $N/_cache.log 2>&1 && ok+=($s) && log "DONE goat mertech_baseline s$s" || { log "FAILED cache goat s$s"; continue; }
+  "$G" scripts/note_cache.py --run $R --checkpoint last_model --splits validation test >> $N/_cache.log 2>&1 && log "DONE goat mertech_baseline s$s" || { log "FAILED cache goat s$s"; continue; }
+  ok=(); for t in 42 2026 2027; do [ -f $N/goat/mertech_baseline_s$t/note_cache/last_model/test.pkl ] && ok+=($t); done  # both workers
   for c in last selected; do  # outputs stay in runs/ (tree clean) until all seeds are finished
     CUDA_VISIBLE_DEVICES="" "$G" scripts/bootstrap_readout_goat.py --ckpt $c --seeds "${ok[@]}" --out $N/readout_goat_mert_${c}_test.json > $N/_boot_$c.log 2>&1 || log "FAILED boot goat $c"
   done; log "BOOT goat mert (${ok[*]})"

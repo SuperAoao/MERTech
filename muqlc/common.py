@@ -31,6 +31,7 @@ SEG_FRAMES = FPS * SEG_SEC  # 75
 HOP_SAMPLES = SR // FPS  # 960
 # Dataset switch (environment, so that every script in muqlc/ follows it):
 #   MUQLC_DATASET = tech99 (default) | huqin | eg (EG-Solo with corrected label offsets; needs MUQLC_SPLIT)
+#                   | csvtd (CSV-TD synthetic violin, scripts/prepare_csvtd.py)
 #   MUQLC_SPLIT   = JSON with {train,validation,test}_tracks; default: Tech99 official folders /
 #                   data/splits/huqin/huqin_piece_split_s42.json (same split as the MERT HuQin runs)
 DATASET = os.environ.get("MUQLC_DATASET", "tech99")
@@ -47,6 +48,10 @@ elif DATASET == "eg":
     # >= 50 events and >= 10 of the 49 recordings (leaves out harmonic 19 / 5 and tap 33 / 2)
     SUB_CLASSES, SUB_NAME = ["normal", "slide", "bend", "trill", "mute", "pull", "hammer"], "MA7"
     assert SPLIT_JSON, "EG-Solo needs MUQLC_SPLIT"
+elif DATASET == "csvtd":
+    CLASS_NAMES = ["bowed", "slur", "portamento", "harmonic", "pizzicato", "ricochet", "spiccato", "staccato", "trill", "tremolo"]
+    SUB_CLASSES, SUB_NAME = CLASS_NAMES, "MA10"  # every class has enough events; same value as MA
+    SPLIT_JSON = SPLIT_JSON or str(REPO / "data" / "splits" / "csvtd" / "split_s42.json")
 else:
     raise ValueError(DATASET)
 NUM_CLASSES = len(CLASS_NAMES)
@@ -176,7 +181,27 @@ class EGSoloRecording(Recording):
         self._finish(ev)
 
 
+# CSV-TD keyswitch -> class: sustain (36) and legato_bow (48) are both plain bowed notes; the two trills are merged
+CSVTD_KS = {36: "bowed", 48: "bowed", 49: "slur", 50: "portamento", 44: "harmonic", 43: "pizzicato", 42: "ricochet",
+            41: "spiccato", 40: "staccato", 38: "trill", 39: "trill", 37: "tremolo"}
+
+
+class CSVTDRecording(Recording):
+    """One CSV-TD file: 24 kHz mono mix of the rendered violin, one technique per MIDI note."""
+
+    def __init__(self, tid: str, notes):
+        import librosa
+        self.id = tid
+        wav, _ = librosa.load(REPO / "datasets" / "CSV_TD" / (tid.replace("/", "_audio/", 1) + ".wav"), sr=SR, mono=True)
+        self._set_wav(wav)
+        end = self.n_samples / SR
+        self._finish([(on, max(off, on + 1.0 / FPS), CLASS_NAMES.index(CSVTD_KS[k])) for on, off, k in notes if on < end])
+
+
 def load_split(split: str) -> list[Recording]:
+    if DATASET == "csvtd":
+        notes = json.loads((REPO / "datasets" / "CSV_TD" / "notes_s42.json").read_text())
+        return [CSVTDRecording(t, notes[t]) for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]]
     if DATASET == "eg":
         off = json.loads((REPO / "data/splits/eg_solo/eg_solo_offsets.json").read_text())
         return [EGSoloRecording(t, off[t]["offset"]) for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]]

@@ -50,7 +50,7 @@ def main():
                     help="cross-validation: <fold root>=<split json> per fold; tracks of all folds are pooled. "
                          "Runs are <fold root>/onset_s42/note_head_s<seed> (one encoder, several NoteHead seeds)")
     ap.add_argument("--paired", action="store_true", help="with --cv: encoder seed = NoteHead seed (onset_s<s>/note_head_s<s>)")
-    ap.add_argument("--piece", action="store_true", help="HuQin: resample pieces (all parts / instrument versions together) instead of recordings")
+    ap.add_argument("--piece", action="store_true", help="HuQin: resample pieces (all parts / instrument versions together) instead of recordings; GOAT: songs")
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     C = {m: [] for m in METHODS}
@@ -87,7 +87,9 @@ def main():
       for m in METHODS:
           C[m].append(np.concatenate(fold_counts[m]))
     T = len(all_ids); rng = np.random.default_rng(0)
-    g = np.unique([t.split("/")[1].rsplit("-part", 1)[0] for t in all_ids], return_inverse=True)[1] if a.piece else np.arange(T)
+    song = json.loads(Path(common.SPLIT_JSON).read_text()).get("song_group") if a.piece else None
+    name = (lambda t: song[t]) if song else (lambda t: t.split("/")[1].rsplit("-part", 1)[0])
+    g = np.unique([name(t) for t in all_ids], return_inverse=True)[1] if a.piece else np.arange(T)
     G = int(g.max()) + 1
     w = np.stack([np.bincount(r, minlength=G) for r in rng.integers(0, G, size=(a.n, G))])[:, g]
     obs = {m: scores(np.stack(C[m]).sum(1)) for m in METHODS}

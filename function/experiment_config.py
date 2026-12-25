@@ -518,7 +518,11 @@ def apply_experiment_config(cfg: Dict[str, Any], *, run_dir: Optional[str] = Non
 
 def _is_eg_solo_dataset(dataset: str) -> bool:
     name = str(dataset).replace("\\", "/").rstrip("/")
-    return name == "EG_Solo" or name.endswith("/EG_Solo")
+    return name == "EG_Solo" or name.endswith("/EG_Solo") or _is_goat_dataset(dataset)  # GOAT uses the EG-Solo layout
+
+
+def _is_goat_dataset(dataset: str) -> bool:
+    return str(dataset).replace("\\", "/").rstrip("/").split("/")[-1] == "GOAT"
 
 
 def _is_huqin_dataset(dataset: str) -> bool:
@@ -556,7 +560,13 @@ def apply_eg_solo_dataset_overrides(cfg: Dict[str, Any]) -> None:
     Switch label geometry / metrics names to EG_Solo (9 techniques, MIDI 52-98).
     Keeps satellite modules (fit, metrics_ipt) in sync with mutated config globals.
     """
-    import config_eg_solo as eg
+    if _is_goat_dataset(config_mod.DATASET):
+        import config_goat as eg
+        import load_data_eg_solo as ld
+
+        ld.NUM_LABELS, ld.MIN_MIDI, ld.MAX_MIDI = eg.NUM_LABELS, eg.MIN_MIDI, eg.MAX_MIDI
+    else:
+        import config_eg_solo as eg
     import fit as fit_mod
     import metrics_ipt
 
@@ -581,8 +591,9 @@ def apply_eg_solo_dataset_overrides(cfg: Dict[str, Any]) -> None:
     fit_mod.MAX_MIDI = eg.MAX_MIDI
 
     print(
-        "[dataset] EG_Solo overrides: NUM_LABELS=%d MIN_MIDI=%d MAX_MIDI=%d split=%s"
+        "[dataset] %s overrides: NUM_LABELS=%d MIN_MIDI=%d MAX_MIDI=%d split=%s"
         % (
+            eg.DATASET_ID,
             config_mod.NUM_LABELS,
             config_mod.MIN_MIDI,
             config_mod.MAX_MIDI,

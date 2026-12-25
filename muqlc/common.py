@@ -31,7 +31,7 @@ SEG_FRAMES = FPS * SEG_SEC  # 75
 HOP_SAMPLES = SR // FPS  # 960
 # Dataset switch (environment, so that every script in muqlc/ follows it):
 #   MUQLC_DATASET = tech99 (default) | huqin | eg (EG-Solo with corrected label offsets; needs MUQLC_SPLIT)
-#                   | csvtd (CSV-TD synthetic violin, scripts/prepare_csvtd.py)
+#                   | csvtd (CSV-TD synthetic violin, scripts/prepare_csvtd.py) | goat (GOAT guitar, scripts/prepare_goat.py)
 #   MUQLC_SPLIT   = JSON with {train,validation,test}_tracks; default: Tech99 official folders /
 #                   data/splits/huqin/huqin_piece_split_s42.json (same split as the MERT HuQin runs)
 DATASET = os.environ.get("MUQLC_DATASET", "tech99")
@@ -52,6 +52,10 @@ elif DATASET == "csvtd":
     CLASS_NAMES = ["bowed", "slur", "portamento", "harmonic", "pizzicato", "ricochet", "spiccato", "staccato", "trill", "tremolo"]
     SUB_CLASSES, SUB_NAME = CLASS_NAMES, "MA10"  # every class has enough events; same value as MA
     SPLIT_JSON = SPLIT_JSON or str(REPO / "data" / "splits" / "csvtd" / "split_s42.json")
+elif DATASET == "goat":
+    CLASS_NAMES = ["normal", "dead", "palm_mute", "slide", "bend", "pull", "hammer", "vibrato", "harmonic"]
+    SUB_CLASSES, SUB_NAME = CLASS_NAMES[:8], "MA8"  # harmonic is left out: few events, 7 recordings (counted before training)
+    SPLIT_JSON = SPLIT_JSON or str(REPO / "data" / "splits" / "goat" / "split_s42.json")
 else:
     raise ValueError(DATASET)
 NUM_CLASSES = len(CLASS_NAMES)
@@ -166,9 +170,8 @@ class HuqinRecording(Recording):
 class EGSoloRecording(Recording):
     """One EG-Solo clip: 24 kHz mono mix, technique events shifted by the per-recording offset (scripts/align_eg_solo.py)."""
 
-    def __init__(self, tid: str, offset: float):
+    def __init__(self, tid: str, offset: float, root=REPO / "datasets" / "EG_Solo"):
         import librosa
-        root = REPO / "datasets" / "EG_Solo"
         self.id = tid
         wav, _ = librosa.load(root / "audio" / f"{tid}.wav", sr=SR, mono=True)
         self._set_wav(wav)
@@ -202,6 +205,8 @@ def load_split(split: str) -> list[Recording]:
     if DATASET == "csvtd":
         notes = json.loads((REPO / "datasets" / "CSV_TD" / "notes_s42.json").read_text())
         return [CSVTDRecording(t, notes[t]) for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]]
+    if DATASET == "goat":  # scripts/prepare_goat.py, EG-Solo layout
+        return [EGSoloRecording(t, 0.0, REPO / "datasets" / "GOAT" / "eg") for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]]
     if DATASET == "eg":
         off = json.loads((REPO / "data/splits/eg_solo/eg_solo_offsets.json").read_text())
         return [EGSoloRecording(t, off[t]["offset"]) for t in json.loads(Path(SPLIT_JSON).read_text())[f"{split}_tracks"]]

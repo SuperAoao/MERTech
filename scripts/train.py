@@ -36,6 +36,7 @@ from experiment_config import (  # noqa: E402
     resume_training_state_from_jsonl,
     snapshot_run,
     _is_eg_solo_dataset,
+    _is_goat_dataset,
     _is_huqin_dataset,
 )
 from fit import Trainer  # noqa: E402
@@ -208,6 +209,8 @@ def load_huqin_arrays(cfg: dict):
 
 
 def default_runs_root_for_dataset(dataset: str) -> Path:
+    if _is_goat_dataset(dataset):
+        return REPO_ROOT / "runs" / "goat"
     if _is_eg_solo_dataset(dataset):
         return REPO_ROOT / "runs" / "eg_solo"
     if _is_huqin_dataset(dataset):

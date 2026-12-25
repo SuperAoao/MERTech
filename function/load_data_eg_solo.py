@@ -247,6 +247,7 @@ def load_eg_solo_split(
     split: 'train' | 'validation' | 'test'
     """
     meta = load_split(split_path)
+    root = meta.get("dataset_root", root)  # GOAT: datasets/GOAT/eg
     key = {
         "train": "train_tracks",
         "validation": "validation_tracks",

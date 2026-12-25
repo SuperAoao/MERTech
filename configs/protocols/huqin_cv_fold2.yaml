@@ -1,0 +1,56 @@
+# huqin_cv_fold2: identical to huqin_lrfix.yaml except protocol_id, description and split_file (experiments/plan_1225_huqin_mert_cv.md).
+protocol_id: huqin_cv_fold2
+description: >
+  [H] CCOM-HuQin Excerpts, 10 techniques, piece-disjoint 5-fold CV, fold 2.
+  paper_repro with one cosine schedule over the whole run: SGD (lr 1e-3,
+  momentum 0.9, wd 1e-4) and CosineAnnealingLR are built once and stepped
+  every batch, T_max = 2000 epochs x iters/epoch, lr 1e-3 -> 1e-5. Fixed
+  budget of 2000 epochs (Guzheng), no early stopping, checkpoint still
+  selected on validation IPT frame F1.
+
+dataset: CCOM-HuQin
+split_file: data/splits/huqin/cv5_s42_fold2.json   # [H]
+train_groups: [train]          # [C] run.py groups
+eval_split: validation         # [C] run.py vali_groups (checkpoint selection)
+
+training:
+  lr: 1.0e-3                   # [P][C]
+  max_epochs: 2000             # [F] fixed Guzheng budget; also the cosine period
+  batch_size: 10               # [P][C]
+  validation_interval: 5       # [C]
+  save_interval: 100           # [C] (periodic saves were commented out upstream)
+  early_stopping: 1000         # [C] inert: early stopping disabled below
+  enable_early_stopping: false # [F] train the full budget so the LR anneals to the end
+  best_checkpoint_metric: ipt  # [C] eva_result[3] = IPT frame F1
+  # [F] SGD(momentum 0.9, wd 1e-4) + CosineAnnealingLR built once, stepped every
+  # batch (momentum kept across epochs), T_max = max_epochs * len(train loader).
+  use_fixed_optimizer_scheduler: true
+  scheduler_eta_min_ratio: 0.01  # [F] eta_min = 1e-5 (same floor as upstream lrf)
+
+loss:
+  pitch_weight: 0.5            # [P] lambda2  [C]
+  onset_weight: 0.5            # [P] lambda3  [C]
+  pn_head_weight: 0.0          # unused (no PN head in paper models)
+  pn_head_pos_weight: 1.0      # unused
+
+eval:
+  onset_threshold: 0.5         # [P] post-processing onset threshold
+  frame_threshold: 0.5         # [C]
+  onset_tolerance: 0.05        # [P] 50 ms
+  event_gap_seconds: 1.0       # [L] event extraction in metrics_ipt
+  threshold_sweep_values: [0.3, 0.4, 0.5, 0.6]  # [L] logged only
+  threshold_sweep_every_epoch: true             # [L]
+  threshold_sweep_focus_classes: null           # [L]
+  failure_inspection: false                     # [L] plots off
+  failure_frame_f1_min: 0.8
+  failure_event_f1_max: 0.4
+  failure_max_plots_per_class: 3
+  failure_focus_classes: [6, 7]   # [H] Tremolo, Pizz
+  tremolo_onset_suppress:      # not in the paper -> off
+    enabled: false
+    pitch_threshold: 0.5
+    align_lookback_frames: 0
+
+runtime:
+  cuda_device: "0"
+  use_visdom: false

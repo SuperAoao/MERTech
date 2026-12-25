@@ -4,7 +4,7 @@ import os
 DATASET_ID = "GOAT"
 DATASET_ROOT = os.path.join("datasets", "GOAT", "eg")
 SPLIT_FILE = os.path.join("data", "splits", "goat", "split_s42.json")
-EG_TECHNIQUES = ["normal", "dead", "palm_mute", "slide", "bend", "pull", "hammer", "vibrato", "harmonic"]
+EG_TECHNIQUES = ["normal", "dead", "palm_mute", "slide", "bend", "pull", "hammer", "vibrato"]
 NUM_LABELS = len(EG_TECHNIQUES)
 MIN_MIDI, MAX_MIDI = 28, 96  # low tunings to the highest fret; notes outside are left out of the pitch target
 BATCH_SIZE = 10

@@ -1,7 +1,7 @@
 # goat: identical to huqin_lrfix.yaml except dataset, split_file, max_epochs and failure_focus_classes (experiments/plan_1226_goat.md).
 protocol_id: goat
 description: >
-  GOAT electric guitar DI recordings, 9 techniques, song-disjoint fixed split.
+  GOAT electric guitar DI recordings, 8 techniques, song-disjoint fixed split.
   paper_repro with one cosine schedule over the whole run: SGD (lr 1e-3,
   momentum 0.9, wd 1e-4) and CosineAnnealingLR are built once and stepped
   every batch, T_max = 2000 epochs x iters/epoch, lr 1e-3 -> 1e-5. Fixed
@@ -15,7 +15,7 @@ eval_split: validation         # [C] run.py vali_groups (checkpoint selection)
 
 training:
   lr: 1.0e-3                   # [P][C]
-  max_epochs: 600              # [F] about the same number of updates as huqin_cv (146k); also the cosine period
+  max_epochs: 600              # [F] about the same number of updates as huqin_cv (146k; here about 120k); also the cosine period
   batch_size: 10               # [P][C]
   validation_interval: 5       # [C]
   save_interval: 100           # [C] (periodic saves were commented out upstream)
@@ -45,7 +45,7 @@ eval:
   failure_frame_f1_min: 0.8
   failure_event_f1_max: 0.4
   failure_max_plots_per_class: 3
-  failure_focus_classes: [3, 4, 8]
+  failure_focus_classes: [3, 4, 7]
   tremolo_onset_suppress:      # not in the paper -> off
     enabled: false
     pitch_threshold: 0.5

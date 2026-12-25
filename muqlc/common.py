@@ -53,8 +53,8 @@ elif DATASET == "csvtd":
     SUB_CLASSES, SUB_NAME = CLASS_NAMES, "MA10"  # every class has enough events; same value as MA
     SPLIT_JSON = SPLIT_JSON or str(REPO / "data" / "splits" / "csvtd" / "split_s42.json")
 elif DATASET == "goat":
-    CLASS_NAMES = ["normal", "dead", "palm_mute", "slide", "bend", "pull", "hammer", "vibrato", "harmonic"]
-    SUB_CLASSES, SUB_NAME = CLASS_NAMES[:8], "MA8"  # harmonic is left out: few events, 7 recordings (counted before training)
+    CLASS_NAMES = ["normal", "dead", "palm_mute", "slide", "bend", "pull", "hammer", "vibrato"]
+    SUB_CLASSES, SUB_NAME = CLASS_NAMES, "MA8"  # all classes; same value as MA
     SPLIT_JSON = SPLIT_JSON or str(REPO / "data" / "splits" / "goat" / "split_s42.json")
 else:
     raise ValueError(DATASET)

@@ -5,8 +5,9 @@ Written before any training; no model output is used. Input: datasets/GOAT/GOAT/
   1. technique of every tab note (DadaGP) -> note of the quantized MIDI (tick, pitch) -> note of the fine-aligned MIDI (time).
      Tab notes without an aligned note get their time from the time warp of the matched ones.
   2. one event per tab onset (chord = one event): onset = median of its notes, offset = last note end, cut at the next event.
-  3. class of an event: dead if most of its strings are dead; else the first of harmonic, palm_mute, bend, vibrato, hammer / pull
+  3. class of an event: dead if most of its strings are dead; else the first of palm_mute, bend, vibrato, hammer / pull
      (previous note on the string has the hammer mark; fret up / down), slide found on a sounding string; else normal.
+     Harmonics (125 events, 4 kept recordings) are too few for a class and count as normal.
   4. recordings are kept if >= MIN_COVER of the tab notes are matched and >= MIN_HIT of the events have an audio onset within 50 ms.
   5. split by song group (shared melody, or same tempo marks and bar count): random search, seed 42, most even class shares.
 Output: datasets/GOAT/eg/ in the EG-Solo layout (audio, tech_label, note_label), data/splits/goat/split_s42.json, label_quality.json.
@@ -28,7 +29,7 @@ REPO = Path(__file__).resolve().parents[1]
 B = REPO / "datasets/GOAT/GOAT/data"
 OUT = REPO / "datasets/GOAT/eg"
 SPLIT = REPO / "data/splits/goat"
-CLASSES = ["normal", "dead", "palm_mute", "slide", "bend", "pull", "hammer", "vibrato", "harmonic"]
+CLASSES = ["normal", "dead", "palm_mute", "slide", "bend", "pull", "hammer", "vibrato"]
 MIN_COVER, MIN_HIT = 0.80, 0.70
 OPEN = [None, 64, 59, 55, 50, 45, 40, 35]
 
@@ -146,7 +147,7 @@ def events(item):
         else:
             live = [n for n, d in zip(ns, dead) if not d]; c = "normal"
             leg = [n for n in live if n["prev"] and has(n["prev"], "hammer") and n["fret"] != n["prev"]["fret"]]
-            for k in ("harmonic", "palm_mute", "bend", "vibrato"):
+            for k in ("palm_mute", "bend", "vibrato"):
                 if any(has(n, k) for n in live):
                     c = k; break
             else:

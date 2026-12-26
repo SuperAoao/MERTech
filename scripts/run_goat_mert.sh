@@ -9,6 +9,7 @@ for w in ${WAIT:-}; do while tmux has-session -t "=$w" 2>/dev/null; do sleep 60;
 log "START goat mert seeds $*"
 for s in "$@"; do
   R=$N/goat/mertech_baseline_s$s
+  exec 9> $N/.lock_s$s; flock -n 9 || { log "SKIP goat s$s (another worker has it)"; continue; }
   # train.py needs a clean tree; a training job needs about 8.5 GB
   until [ -z "$(git status --porcelain)" ] && [ "$(nvidia-smi -i 0 --query-gpu=memory.free --format=csv,noheader,nounits)" -gt 9500 ]; do sleep 30; done
   PROTOCOL=goat QUEUE="mertech_baseline:$s" RUNS_SUBDIR=goat bash scripts/run_queue.sh > /dev/null 2>&1

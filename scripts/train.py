@@ -61,7 +61,11 @@ def set_seed(seed: int) -> None:
 def get_weight(Ytr: np.ndarray) -> torch.Tensor:
     mp = Ytr[:].sum(0).sum(0)
     mmp = mp.astype(np.float32) / mp.sum()
-    cc = ((mmp.mean() / mmp) * ((1 - mmp) / (1 - mmp.mean()))) ** 0.3
+    with np.errstate(divide="ignore"):
+        cc = ((mmp.mean() / mmp) * ((1 - mmp) / (1 - mmp.mean()))) ** 0.3
+    # A class with no training frame would get an infinite weight (inf * 0 = NaN loss).
+    # The weight only multiplies positive frames, so any finite value is equivalent.
+    cc[mp == 0] = 1.0
     return torch.from_numpy(cc)
 
 

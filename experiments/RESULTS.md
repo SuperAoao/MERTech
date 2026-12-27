@@ -878,6 +878,18 @@ test event MI / MA-T 或 MA7，5 seed 均值：
 - val：HuQin 投票 − 逐帧 MI +2.85、MA10 +3.33、MA7 +4.34；Tech99 MI +0.84、MA +3.80、MA-T +1.49（p 0.015），全部显著。
 - **结论**：去掉 checkpoint 选择后，投票优于逐帧在两个数据集上仍然成立，幅度是 HuQin MI 约 3.4 / MA7 约 7，Tech99 MI 约 0.5 / MA-T 约 3。**论文正文用这一组数字。** MERT 上 NoteHead 与投票没有显著差别。
 
+**6. 标注 onset 的复查：补齐 5 seed，加入 GOAT（12-27，取代第 4 点的 3 seed / 单 seed 数字）。** 最后一个 epoch，test，不训练，脚本 `scripts/ref_onset_readout.py`。event MI / 子集 MA（MA-T、MA7、MA8）：
+
+| MERT | 逐帧，预测 onset | 逐帧，标注 onset | 投票，预测 onset | 投票，标注 onset |
+|---|---|---|---|---|
+| Tech99，5 seed | 91.8 / 79.5 | **86.4 / 70.4** | 92.3 / 82.5 | 93.2 / 82.9 |
+| HuQin，5 seed | 76.2 / 61.7 | **64.6 / 55.9** | 79.6 / 68.9 | 90.9 / 81.9 |
+| GOAT，2 / 3 seed，**中期，不可引用** | 76.3 / 39.3 | **78.0 / 41.5** | 81.3 / 45.1 | 89.2 / 55.1 |
+
+- 逐帧读出在 Tech99 和 HuQin 上变差（每个 seed 的 MI 都下降），**在 GOAT 上没有变差**：MI +1.7，P 81.9 → 87.6，R 71.5 → 70.3。不能写成“逐帧读出在所有数据集上都变差”。
+- 一致的现象是：投票在三个数据集上都随标注 onset 提高，而且在 HuQin 和 GOAT 上提高得多（MI +11.3 / +7.9）；逐帧读出几乎用不上更好的 onset。未做显著性检验。
+- MuQ-LC 的规则解码器不是逐帧读出，给出标注 onset 后在各数据集上都提高（4.22–4.27）。
+
 ### 4.22 HuQin 5 折交叉验证（12-24，MuQ-LC，57 段录音 / 29 首曲目各测一次，5 个编码器 seed）
 
 方案 `plan_1224_3day.md`（开跑前写定）。划分 `data/splits/huqin/cv5_s42_fold*.json`，同一曲目不跨折；每折 B0 用 seed 42，B1 / onset / NoteHead 用 42 / 123 / 3407 / 2026 / 2027。结果 `bootstrap_muqlc_cv3d_huqin_test.json`（按录音）、`..._huqin_piece_test.json`（按曲目）、`onset_label_oracle_muqlc_cv3d_huqin_test.json`。**取代 4.17 中 HuQin 官方划分（12 段）作为 HuQin 的主要 MuQ-LC 结果。**

@@ -1,0 +1,382 @@
+{
+ "sub_name": "MA7",
+ "split": "test",
+ "n_tracks": 57,
+ "n_clean": 48,
+ "seeds": [
+  42,
+  123,
+  3407,
+  2026,
+  2027
+ ],
+ "per_seed": {
+  "decoder": {
+   "MI": [
+    0.724332889192985,
+    0.7033215334789485,
+    0.7057195252759421,
+    0.7273648770951743,
+    0.7206801337014969
+   ],
+   "MA": [
+    0.5098071030664344,
+    0.5028703502727254,
+    0.4751723875102055,
+    0.5057878658981154,
+    0.49579834231970465
+   ],
+   "MA7": [
+    0.5913109328718823,
+    0.591929482714003,
+    0.5609551668159153,
+    0.5987426638529064,
+    0.5943664785302065
+   ]
+  },
+  "vote": {
+   "MI": [
+    0.7490590675167064,
+    0.7227893827548296,
+    0.7400913784777683,
+    0.7498914973367529,
+    0.7394492550120915
+   ],
+   "MA": [
+    0.5115612334034886,
+    0.516738261741989,
+    0.5032379949356168,
+    0.519435045213799,
+    0.49610121228403453
+   ],
+   "MA7": [
+    0.6167010464950129,
+    0.622884258603869,
+    0.5904764607262115,
+    0.6135624825516469,
+    0.5979193629908781
+   ]
+  },
+  "note_head": {
+   "MI": [
+    0.7601691657054979,
+    0.7288081325542304,
+    0.7422192151556157,
+    0.752839457653763,
+    0.7423687423687424
+   ],
+   "MA": [
+    0.4720831123784138,
+    0.4307379112400776,
+    0.4314214749240929,
+    0.4578311347251881,
+    0.4531814032298425
+   ],
+   "MA7": [
+    0.602060502476456,
+    0.586305749429145,
+    0.579103605535917,
+    0.586216614432609,
+    0.580433047516049
+   ]
+  },
+  "all_res": {
+   "MI": [
+    0.761949027810055,
+    0.7347444089456869,
+    0.750354609929078,
+    0.7579212202217156,
+    0.7524037518150779
+   ],
+   "MA": [
+    0.49349111071985063,
+    0.48365506737008757,
+    0.4930070541942517,
+    0.5004809027440399,
+    0.4963919839804098
+   ],
+   "MA7": [
+    0.6144174884009102,
+    0.616088480292254,
+    0.5975812204678517,
+    0.6107555786336446,
+    0.6128898988487663
+   ]
+  }
+ },
+ "per_class_f1": {
+  "decoder": {
+   "Normal": 0.7836089061435632,
+   "Vibrato": 0.6648821283051334,
+   "UPort": 0.5873405426515991,
+   "DPort": 0.6135213668999613,
+   "Trill": 0.6498102659177227,
+   "DTG": 0.4045333623161468,
+   "Tremolo": 0.4085300424647526,
+   "Pizz": 0.7202907862103227,
+   "DianG": 0.14635469722516925,
+   "PaoG": 0.0
+  },
+  "vote": {
+   "Normal": 0.8037955059034528,
+   "Vibrato": 0.6762528853966818,
+   "UPort": 0.6041253481489601,
+   "DPort": 0.6465905717558216,
+   "Trill": 0.6805345913542645,
+   "DTG": 0.43148138713356127,
+   "Tremolo": 0.41538076622192366,
+   "Pizz": 0.7163382857519547,
+   "DianG": 0.11964815349123578,
+   "PaoG": 0.0
+  },
+  "note_head": {
+   "Normal": 0.8008342445318984,
+   "Vibrato": 0.6952862095841417,
+   "UPort": 0.6206204723798419,
+   "DPort": 0.675950606848068,
+   "Trill": 0.7259398606317633,
+   "DTG": 0.36545444404609534,
+   "Tremolo": 0.22368148912443764,
+   "Pizz": 0.31912850035691176,
+   "DianG": 0.06361424549207187,
+   "PaoG": 0.0
+  },
+  "all_res": {
+   "Normal": 0.8058961017423604,
+   "Vibrato": 0.7021881345881658,
+   "UPort": 0.6331030309842429,
+   "DPort": 0.6792554725639028,
+   "Trill": 0.7160728796409566,
+   "DTG": 0.4223519748931617,
+   "Tremolo": 0.3135581388880074,
+   "Pizz": 0.5690050632632537,
+   "DianG": 0.0926214414532277,
+   "PaoG": 0.0
+  }
+ },
+ "precision_recall_micro": {
+  "decoder": [
+   0.679149464092969,
+   0.7587384214958279
+  ],
+  "vote": [
+   0.7479904007693994,
+   0.7333690576437266
+  ],
+  "note_head": [
+   0.7588897170068679,
+   0.7328485034065682
+  ],
+  "all_res": [
+   0.7644688920458801,
+   0.739676950164587
+  ]
+ },
+ "pairs": {
+  "all_res-vote:MI": {
+   "diff": 0.011218487524692965,
+   "ci95": [
+    0.00637288866837284,
+    0.015650763402396083
+   ],
+   "p_two_sided": 0.0
+  },
+  "all_res-vote:MA": {
+   "diff": -0.01600952571405767,
+   "ci95": [
+    -0.028766673625570817,
+    0.0018319459340308156
+   ],
+   "p_two_sided": 0.0754
+  },
+  "all_res-vote:MA7": {
+   "diff": 0.0020378110551616756,
+   "ci95": [
+    -0.009627398033105024,
+    0.01702805037537589
+   ],
+   "p_two_sided": 0.6358
+  },
+  "all_res-note_head:MI": {
+   "diff": 0.006193661056752809,
+   "ci95": [
+    0.002557659532354201,
+    0.009735271925512472
+   ],
+   "p_two_sided": 0.0018
+  },
+  "all_res-note_head:MA": {
+   "diff": 0.04435421650220493,
+   "ci95": [
+    -0.020294918718509043,
+    0.06667575792042596
+   ],
+   "p_two_sided": 0.1976
+  },
+  "all_res-note_head:MA7": {
+   "diff": 0.023522629450650156,
+   "ci95": [
+    0.009457450906221805,
+    0.034823185504827346
+   ],
+   "p_two_sided": 0.0002
+  },
+  "note_head-vote:MI": {
+   "diff": 0.005024826467940158,
+   "ci95": [
+    -0.0021361811099123006,
+    0.010904398648088702
+   ],
+   "p_two_sided": 0.1414
+  },
+  "note_head-vote:MA": {
+   "diff": -0.0603637422162626,
+   "ci95": [
+    -0.08773205639350014,
+    0.009883311497092413
+   ],
+   "p_two_sided": 0.119
+  },
+  "note_head-vote:MA7": {
+   "diff": -0.02148481839548848,
+   "ci95": [
+    -0.03877674568055158,
+    0.0025519950260771223
+   ],
+   "p_two_sided": 0.1024
+  }
+ },
+ "pairs_clean": {
+  "all_res-vote:MI": {
+   "diff": 0.012371397460029354,
+   "ci95": [
+    0.006810875837764752,
+    0.017281552902992513
+   ],
+   "p_two_sided": 0.0002
+  },
+  "all_res-vote:MA": {
+   "diff": -0.014898184401830472,
+   "ci95": [
+    -0.03145770871689053,
+    0.007253412694504603
+   ],
+   "p_two_sided": 0.1976
+  },
+  "all_res-vote:MA7": {
+   "diff": 0.004525011162450188,
+   "ci95": [
+    -0.007461897881329911,
+    0.023784376667404794
+   ],
+   "p_two_sided": 0.3962
+  },
+  "all_res-note_head:MI": {
+   "diff": 0.007441620486744682,
+   "ci95": [
+    0.004712915845268616,
+    0.010543651326767385
+   ],
+   "p_two_sided": 0.0
+  },
+  "all_res-note_head:MA": {
+   "diff": 0.05515291364887052,
+   "ci95": [
+    -0.034324265084033925,
+    0.07080051133226402
+   ],
+   "p_two_sided": 0.5342
+  },
+  "all_res-note_head:MA7": {
+   "diff": 0.02343290159448592,
+   "ci95": [
+    0.012487372813269585,
+    0.03447784138351445
+   ],
+   "p_two_sided": 0.0
+  },
+  "note_head-vote:MI": {
+   "diff": 0.004929776973284672,
+   "ci95": [
+    -0.002829073714539889,
+    0.010987707265290551
+   ],
+   "p_two_sided": 0.1812
+  },
+  "note_head-vote:MA": {
+   "diff": -0.07005109805070099,
+   "ci95": [
+    -0.09389676581109024,
+    0.024046234366036406
+   ],
+   "p_two_sided": 0.3598
+  },
+  "note_head-vote:MA7": {
+   "diff": -0.018907890432035734,
+   "ci95": [
+    -0.036466163400944246,
+    0.006853359941044788
+   ],
+   "p_two_sided": 0.2234
+  }
+ },
+ "tracks": [
+  "Erhu-1/Henan_Xiao_Qu-part1/Henan_Xiao_Qu-part1",
+  "Erhu-1/Henan_Xiao_Qu-part2/Henan_Xiao_Qu-part2",
+  "Erhu-1/Jiang_He_Shui/Jiang_He_Shui",
+  "Erhu-2/Shan_Cun_Bian_Le_Yang/Shan_Cun_Bian_Le_Yang",
+  "Erhu-3/Henan_Xiao_Qu/Henan_Xiao_Qu",
+  "Erhu-3/Xian_Ju_Yin/Xian_Ju_Yin",
+  "Gaohu/Yu_Da_Ba_Jiao/Yu_Da_Ba_Jiao",
+  "Gaohu/Zhujiang_Zhi_Lian-part1/Zhujiang_Zhi_Lian-part1",
+  "Gaohu/Zhujiang_Zhi_Lian-part2/Zhujiang_Zhi_Lian-part2",
+  "Gaohu/Zhujiang_Zhi_Lian-part3/Zhujiang_Zhi_Lian-part3",
+  "BassBanhu/Chuan_Diao-part1-1/Chuan_Diao-part1-1",
+  "BassBanhu/Chuan_Diao-part1-2/Chuan_Diao-part1-2",
+  "BassBanhu/Chuan_Diao-part2/Chuan_Diao-part2",
+  "BassBanhu/Chuan_Diao-part3-1/Chuan_Diao-part3-1",
+  "BassBanhu/Chuan_Diao-part3-2/Chuan_Diao-part3-2",
+  "Erhu-1/Chang_Cheng_Sui_Xiang/Chang_Cheng_Sui_Xiang",
+  "Erhu-1/Jiangnan_Chun_Se/Jiangnan_Chun_Se",
+  "Erhu-2/La_Luo_Tuo/La_Luo_Tuo",
+  "Erhu-2/Xin_Hun_Bie/Xin_Hun_Bie",
+  "Zhuihu/Kua_Shandong-part1/Kua_Shandong-part1",
+  "Zhuihu/Kua_Shandong-part2/Kua_Shandong-part2",
+  "Zhuihu/Kua_Shandong-part3/Kua_Shandong-part3",
+  "AltoBanhu/Luan_Tan_Qin_Sheng-part1/Luan_Tan_Qin_Sheng-part1",
+  "AltoBanhu/Luan_Tan_Qin_Sheng-part2/Luan_Tan_Qin_Sheng-part2",
+  "AltoBanhu/Luan_Tan_Qin_Sheng-part3/Luan_Tan_Qin_Sheng-part3",
+  "AltoBanhu/Luan_Tan_Qin_Sheng-part4/Luan_Tan_Qin_Sheng-part4",
+  "Erhu-1/Sai_Ma/Sai_Ma",
+  "Erhu-2/Xi_Song_Gong_Liang/Xi_Song_Gong_Liang",
+  "Erhu-2/Yimeng_Shan_Xiao_Diao/Yimeng_Shan_Xiao_Diao",
+  "SopranoBanhu/Da_Gu_Niang_Mei-part1/Da_Gu_Niang_Mei-part1",
+  "SopranoBanhu/Da_Gu_Niang_Mei-part2/Da_Gu_Niang_Mei-part2",
+  "SopranoBanhu/Yimeng_Song-part1/Yimeng_Song-part1",
+  "SopranoBanhu/Yimeng_Song-part2/Yimeng_Song-part2",
+  "Erhu-1/Meng_Feng/Meng_Feng",
+  "Erhu-1/Qin_Qiang_Sui_Xiang-part1/Qin_Qiang_Sui_Xiang-part1",
+  "Erhu-1/Qin_Qiang_Sui_Xiang-part2/Qin_Qiang_Sui_Xiang-part2",
+  "Erhu-2/Bei_Ge/Bei_Ge",
+  "Erhu-2/Zhu_Ying_Yao_Hong/Zhu_Ying_Yao_Hong",
+  "Gaohu/Wu_Yang_Xian_Sui-part1/Wu_Yang_Xian_Sui-part1",
+  "Gaohu/Wu_Yang_Xian_Sui-part2/Wu_Yang_Xian_Sui-part2",
+  "Gaohu/Wu_Yang_Xian_Sui-part3/Wu_Yang_Xian_Sui-part3",
+  "Gaohu/Wu_Yang_Xian_Sui-part4/Wu_Yang_Xian_Sui-part4",
+  "Gaohu/Wu_Yang_Xian_Sui-part5/Wu_Yang_Xian_Sui-part5",
+  "Gaohu/Wu_Yang_Xian_Sui-part6/Wu_Yang_Xian_Sui-part6",
+  "SopranoBanhu/Hua_Bang_zi-part1/Hua_Bang_zi-part1",
+  "SopranoBanhu/Hua_Bang_zi-part2/Hua_Bang_zi-part2",
+  "SopranoBanhu/Hua_Bang_zi-part3/Hua_Bang_zi-part3",
+  "AltoBanhu/Henan_Bang_zi_Qiang-part1/Henan_Bang_zi_Qiang-part1",
+  "AltoBanhu/Henan_Bang_zi_Qiang-part2/Henan_Bang_zi_Qiang-part2",
+  "Erhu-1/The_Third_Erhu_Rhapsody-part1/The_Third_Erhu_Rhapsody-part1",
+  "Erhu-1/The_Third_Erhu_Rhapsody-part2/The_Third_Erhu_Rhapsody-part2",
+  "Erhu-1/Yi_Zhi_Hua/Yi_Zhi_Hua",
+  "Gaohu/Shuang_Sheng_Hen-part1/Shuang_Sheng_Hen-part1",
+  "Gaohu/Shuang_Sheng_Hen-part2/Shuang_Sheng_Hen-part2",
+  "TenorBanhu/Fen_Shui_Qing-part1/Fen_Shui_Qing-part1",
+  "TenorBanhu/Fen_Shui_Qing-part2/Fen_Shui_Qing-part2",
+  "TenorBanhu/Fen_Shui_Qing-part3/Fen_Shui_Qing-part3"
+ ]
+}

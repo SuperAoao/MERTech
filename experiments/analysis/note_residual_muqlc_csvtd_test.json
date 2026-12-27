@@ -1,0 +1,625 @@
+{
+ "sub_name": "MA10",
+ "split": "test",
+ "n_tracks": 300,
+ "n_clean": 300,
+ "seeds": [
+  42,
+  123,
+  3407,
+  2026,
+  2027
+ ],
+ "per_seed": {
+  "decoder": {
+   "MI": [
+    0.7705382436260623,
+    0.77371888099923,
+    0.7601299367413233,
+    0.7699808462476058,
+    0.7712180320762896
+   ],
+   "MA": [
+    0.7869401697480056,
+    0.7904687478924204,
+    0.7772360309616498,
+    0.7952082618815262,
+    0.7864848337444115
+   ],
+   "MA10": [
+    0.7869401697480056,
+    0.7904687478924203,
+    0.7772360309616498,
+    0.7952082618815262,
+    0.7864848337444115
+   ]
+  },
+  "vote": {
+   "MI": [
+    0.7898443613598818,
+    0.7868880087637987,
+    0.7583853516437786,
+    0.7944768985661179,
+    0.7926430276770714
+   ],
+   "MA": [
+    0.8073644309194504,
+    0.8090297955944985,
+    0.7807017439517394,
+    0.8191398833026989,
+    0.8104437041064767
+   ],
+   "MA10": [
+    0.8073644309194504,
+    0.8090297955944985,
+    0.7807017439517394,
+    0.8191398833026989,
+    0.8104437041064767
+   ]
+  },
+  "note_head": {
+   "MI": [
+    0.8027453427221678,
+    0.7963842220598978,
+    0.7770946776743369,
+    0.8029482283988989,
+    0.8036465638148668
+   ],
+   "MA": [
+    0.8207494542913288,
+    0.8120498775764096,
+    0.7954362838166509,
+    0.8245098559027259,
+    0.8156685536354354
+   ],
+   "MA10": [
+    0.8207494542913286,
+    0.8120498775764098,
+    0.7954362838166509,
+    0.8245098559027259,
+    0.8156685536354354
+   ]
+  },
+  "all_res": {
+   "MI": [
+    0.7931538660015481,
+    0.7957955412392981,
+    0.7733401170185703,
+    0.8039019053696782,
+    0.8017406440382941
+   ],
+   "MA": [
+    0.8205442734466384,
+    0.819313630973151,
+    0.8015424534306259,
+    0.830574929065157,
+    0.8240269313770536
+   ],
+   "MA10": [
+    0.8205442734466384,
+    0.819313630973151,
+    0.8015424534306261,
+    0.830574929065157,
+    0.8240269313770536
+   ]
+  }
+ },
+ "per_class_f1": {
+  "decoder": {
+   "bowed": 0.6846849737212525,
+   "slur": 0.677939039482095,
+   "portamento": 0.7753214286111982,
+   "harmonic": 0.8136928305491276,
+   "pizzicato": 0.8871770960879239,
+   "ricochet": 0.693627248335409,
+   "spiccato": 0.8716004781113211,
+   "staccato": 0.8802425933627193,
+   "trill": 0.7756272442466974,
+   "tremolo": 0.8127631559482833
+  },
+  "vote": {
+   "bowed": 0.699381057123957,
+   "slur": 0.6761384273226183,
+   "portamento": 0.7418113410745475,
+   "harmonic": 0.8067307613362094,
+   "pizzicato": 0.9449359057798199,
+   "ricochet": 0.7175003462934463,
+   "spiccato": 0.9082925617547547,
+   "staccato": 0.92334601557406,
+   "trill": 0.8025546811865629,
+   "tremolo": 0.8326680183037514
+  },
+  "note_head": {
+   "bowed": 0.7055952528269984,
+   "slur": 0.6982582600410876,
+   "portamento": 0.7478522536383211,
+   "harmonic": 0.799962775531616,
+   "pizzicato": 0.9594143091920028,
+   "ricochet": 0.7253984707053268,
+   "spiccato": 0.9141121442995109,
+   "staccato": 0.9268097261048588,
+   "trill": 0.8267335897006669,
+   "tremolo": 0.8326912684047117
+  },
+  "all_res": {
+   "bowed": 0.7010694403658937,
+   "slur": 0.6877688038131058,
+   "portamento": 0.8027264996795329,
+   "harmonic": 0.8073270271202574,
+   "pizzicato": 0.9618932418432277,
+   "ricochet": 0.7237424182395719,
+   "spiccato": 0.917837942238948,
+   "staccato": 0.931967791865774,
+   "trill": 0.8215512674490792,
+   "tremolo": 0.8361200039698614
+  }
+ },
+ "precision_recall_micro": {
+  "decoder": [
+   0.7068875374442873,
+   0.8434454098979977
+  ],
+  "vote": [
+   0.7225197496081384,
+   0.858972421609369
+  ],
+  "note_head": [
+   0.7528774358408735,
+   0.8459765772572723
+  ],
+  "all_res": [
+   0.7343714369248916,
+   0.864374763883642
+  ]
+ },
+ "pairs": {
+  "all_res-vote:MI": {
+   "diff": 0.009138885131348085,
+   "ci95": [
+    0.0067732320970594374,
+    0.011520776414549424
+   ],
+   "p_two_sided": 0.0
+  },
+  "all_res-vote:MA": {
+   "diff": 0.013864532083552383,
+   "ci95": [
+    0.009956747304706925,
+    0.01790182551999395
+   ],
+   "p_two_sided": 0.0
+  },
+  "all_res-vote:MA10": {
+   "diff": 0.013864532083552428,
+   "ci95": [
+    0.009956747304706838,
+    0.01790182551999395
+   ],
+   "p_two_sided": 0.0
+  },
+  "all_res-note_head:MI": {
+   "diff": -0.0029773922005558616,
+   "ci95": [
+    -0.006310941095383362,
+    0.0004187394485627924
+   ],
+   "p_two_sided": 0.0872
+  },
+  "all_res-note_head:MA": {
+   "diff": 0.005517638614015064,
+   "ci95": [
+    0.0012221493548817998,
+    0.010276034572253892
+   ],
+   "p_two_sided": 0.0128
+  },
+  "all_res-note_head:MA10": {
+   "diff": 0.005517638614015108,
+   "ci95": [
+    0.0012221493548817998,
+    0.010276034572253828
+   ],
+   "p_two_sided": 0.0128
+  },
+  "note_head-vote:MI": {
+   "diff": 0.012116277331903947,
+   "ci95": [
+    0.008043285243555942,
+    0.016106687720050306
+   ],
+   "p_two_sided": 0.0
+  },
+  "note_head-vote:MA": {
+   "diff": 0.00834689346953732,
+   "ci95": [
+    0.00236147433628181,
+    0.01408688219430133
+   ],
+   "p_two_sided": 0.0062
+  },
+  "note_head-vote:MA10": {
+   "diff": 0.00834689346953732,
+   "ci95": [
+    0.0023614743362818315,
+    0.014086882194301311
+   ],
+   "p_two_sided": 0.0062
+  }
+ },
+ "pairs_clean": {
+  "all_res-vote:MI": {
+   "diff": 0.009138885131348085,
+   "ci95": [
+    0.0067732320970594374,
+    0.011520776414549424
+   ],
+   "p_two_sided": 0.0
+  },
+  "all_res-vote:MA": {
+   "diff": 0.013864532083552383,
+   "ci95": [
+    0.009956747304706925,
+    0.01790182551999395
+   ],
+   "p_two_sided": 0.0
+  },
+  "all_res-vote:MA10": {
+   "diff": 0.013864532083552428,
+   "ci95": [
+    0.009956747304706838,
+    0.01790182551999395
+   ],
+   "p_two_sided": 0.0
+  },
+  "all_res-note_head:MI": {
+   "diff": -0.0029773922005558616,
+   "ci95": [
+    -0.006310941095383362,
+    0.0004187394485627924
+   ],
+   "p_two_sided": 0.0872
+  },
+  "all_res-note_head:MA": {
+   "diff": 0.005517638614015064,
+   "ci95": [
+    0.0012221493548817998,
+    0.010276034572253892
+   ],
+   "p_two_sided": 0.0128
+  },
+  "all_res-note_head:MA10": {
+   "diff": 0.005517638614015108,
+   "ci95": [
+    0.0012221493548817998,
+    0.010276034572253828
+   ],
+   "p_two_sided": 0.0128
+  },
+  "note_head-vote:MI": {
+   "diff": 0.012116277331903947,
+   "ci95": [
+    0.008043285243555942,
+    0.016106687720050306
+   ],
+   "p_two_sided": 0.0
+  },
+  "note_head-vote:MA": {
+   "diff": 0.00834689346953732,
+   "ci95": [
+    0.00236147433628181,
+    0.01408688219430133
+   ],
+   "p_two_sided": 0.0062
+  },
+  "note_head-vote:MA10": {
+   "diff": 0.00834689346953732,
+   "ci95": [
+    0.0023614743362818315,
+    0.014086882194301311
+   ],
+   "p_two_sided": 0.0062
+  }
+ },
+ "tracks": [
+  "train/MID_FiLD_0001_1",
+  "train/MID_FiLD_0022",
+  "train/MID_FiLD_0024_1",
+  "train/MID_FiLD_0054",
+  "train/MID_FiLD_0089",
+  "train/MID_FiLD_0092",
+  "train/MID_FiLD_0111",
+  "train/MID_FiLD_0116",
+  "train/MID_FiLD_0123_1",
+  "train/MID_FiLD_0130_closest_1",
+  "train/MID_FiLD_0131_1",
+  "train/MID_FiLD_0141_1",
+  "train/MID_FiLD_0181",
+  "train/MID_FiLD_0186_1",
+  "train/MID_FiLD_0209",
+  "train/MID_FiLD_0235_1",
+  "train/MID_FiLD_0281_1",
+  "train/MID_FiLD_0290_1",
+  "train/MID_FiLD_0309_1",
+  "train/MID_FiLD_0327_1",
+  "train/MID_FiLD_0341",
+  "train/MID_FiLD_0347",
+  "train/MID_FiLD_0366_1",
+  "train/MID_FiLD_0380_1",
+  "train/MID_FiLD_0384_1",
+  "train/MID_FiLD_0392",
+  "train/MID_FiLD_0464",
+  "train/MID_FiLD_0482_1",
+  "train/MID_FiLD_0487",
+  "train/MID_FiLD_0523",
+  "train/MID_FiLD_0554_1",
+  "train/MID_FiLD_0571",
+  "train/MID_FiLD_0579",
+  "train/MID_FiLD_0583",
+  "train/MID_FiLD_0613",
+  "train/MID_FiLD_0622",
+  "train/MID_FiLD_0673",
+  "train/MID_FiLD_0674",
+  "train/MID_FiLD_0688",
+  "train/MID_FiLD_0696",
+  "train/MID_FiLD_0725_1",
+  "train/MID_FiLD_0745",
+  "train/MID_FiLD_0765",
+  "train/MID_FiLD_0774",
+  "train/MID_FiLD_0794",
+  "train/MID_FiLD_0803",
+  "train/MID_FiLD_0804",
+  "train/MID_FiLD_0827",
+  "train/MID_FiLD_0874",
+  "train/MID_FiLD_0885",
+  "train/MID_FiLD_0903",
+  "train/MID_FiLD_0906",
+  "train/MID_FiLD_0907",
+  "train/MID_FiLD_0940",
+  "train/MID_FiLD_0959",
+  "train/MID_FiLD_0961",
+  "train/MID_FiLD_0969",
+  "train/MID_FiLD_0987",
+  "train/MID_FiLD_0993",
+  "train/MID_FiLD_1000",
+  "train/MID_FiLD_1019",
+  "train/MID_FiLD_1051",
+  "train/MID_FiLD_1065",
+  "train/MID_FiLD_1068",
+  "train/MID_FiLD_1089",
+  "train/MID_FiLD_1105",
+  "train/MID_FiLD_1110",
+  "train/MID_FiLD_1111",
+  "train/MID_FiLD_1118",
+  "train/MID_FiLD_1128",
+  "train/MID_FiLD_1137",
+  "train/MID_FiLD_1153",
+  "train/MID_FiLD_1170",
+  "train/MID_FiLD_1181",
+  "train/MID_FiLD_1184",
+  "train/MID_FiLD_1188",
+  "train/MID_FiLD_1226_1",
+  "train/MID_FiLD_1233",
+  "train/MID_FiLD_1252_1",
+  "train/MID_FiLD_1259_1",
+  "train/MID_FiLD_1263_1",
+  "train/MID_FiLD_1270",
+  "train/MID_FiLD_1273_1",
+  "train/MID_FiLD_1291",
+  "train/MID_FiLD_1301",
+  "train/MID_FiLD_1309_1",
+  "train/MID_FiLD_1352_1",
+  "train/MID_FiLD_1364",
+  "train/MID_FiLD_1373",
+  "train/MID_FiLD_1375",
+  "train/MID_FiLD_1380",
+  "train/MID_FiLD_1389",
+  "train/MID_FiLD_1416",
+  "train/MID_FiLD_1422",
+  "train/MID_FiLD_1425",
+  "train/MID_FiLD_1428",
+  "train/MID_FiLD_1453",
+  "train/MID_FiLD_1466",
+  "train/MID_FiLD_1477",
+  "train/MID_FiLD_1478",
+  "train/MID_FiLD_1489",
+  "train/MID_FiLD_1494",
+  "train/MID_FiLD_1496",
+  "train/MID_FiLD_1498",
+  "train/MID_FiLD_1515",
+  "train/MID_FiLD_1534",
+  "train/MID_FiLD_1537",
+  "train/MID_FiLD_1538",
+  "train/MID_FiLD_1539",
+  "train/MID_FiLD_1544",
+  "train/MID_FiLD_1558",
+  "train/MID_FiLD_1561",
+  "train/MID_FiLD_1586",
+  "train/MID_FiLD_1598",
+  "train/MID_FiLD_1606_1",
+  "train/MID_FiLD_1619",
+  "train/MID_FiLD_1653",
+  "train/MID_FiLD_1682",
+  "train/MID_FiLD_1692",
+  "train/MID_FiLD_1713",
+  "train/MID_FiLD_1739",
+  "train/MID_FiLD_1750",
+  "train/MID_FiLD_1754",
+  "train/MID_FiLD_1776",
+  "train/MID_FiLD_1779",
+  "train/MID_FiLD_1781",
+  "train/MID_FiLD_1799",
+  "train/MID_FiLD_1810",
+  "train/MID_FiLD_1822",
+  "train/MID_FiLD_1836",
+  "train/MID_FiLD_1844",
+  "train/MID_FiLD_1853",
+  "train/MID_FiLD_1859",
+  "train/MID_FiLD_1862",
+  "train/MID_FiLD_1888",
+  "train/MID_FiLD_1890",
+  "train/MID_FiLD_1914",
+  "train/MID_FiLD_1918",
+  "train/MID_FiLD_1934",
+  "train/MID_FiLD_1942",
+  "train/MID_FiLD_1951",
+  "train/MID_FiLD_1972",
+  "train/MID_FiLD_1980",
+  "train/MID_FiLD_1982",
+  "train/MID_FiLD_1983",
+  "train/MID_FiLD_2000",
+  "train/MID_FiLD_2010",
+  "train/MID_FiLD_2014",
+  "train/MID_FiLD_2029",
+  "train/MID_FiLD_2047",
+  "train/MID_FiLD_2071",
+  "train/MID_FiLD_2077",
+  "train/MID_FiLD_2100",
+  "train/MID_FiLD_2111",
+  "train/MID_FiLD_2112",
+  "train/MID_FiLD_2113",
+  "train/MID_FiLD_2119",
+  "train/MID_FiLD_2125_closest_1",
+  "train/MID_FiLD_2137",
+  "train/MID_FiLD_2152",
+  "train/MID_FiLD_2158",
+  "train/MID_FiLD_2168",
+  "train/MID_FiLD_2198",
+  "train/MID_FiLD_2202",
+  "train/MID_FiLD_2215",
+  "train/MID_FiLD_2217",
+  "train/MID_FiLD_2226",
+  "train/MID_FiLD_2247",
+  "train/MID_FiLD_2295_1",
+  "train/MID_FiLD_2305",
+  "train/MID_FiLD_2323",
+  "train/MID_FiLD_2343",
+  "train/MID_FiLD_2353",
+  "train/MID_FiLD_2370",
+  "train/MID_FiLD_2372",
+  "train/MID_FiLD_2422",
+  "train/MID_FiLD_2448",
+  "train/MID_FiLD_2456",
+  "train/MID_FiLD_2468",
+  "train/MID_FiLD_2483",
+  "train/MID_FiLD_2492",
+  "train/MID_FiLD_2519",
+  "train/MID_FiLD_2538",
+  "train/MID_FiLD_2560_1",
+  "train/MID_FiLD_2561_1",
+  "train/MID_FiLD_2568_closest_1",
+  "train/MID_FiLD_2582",
+  "train/MID_FiLD_2586_1",
+  "train/MID_FiLD_2610",
+  "train/MID_FiLD_2611",
+  "train/MID_FiLD_2623",
+  "train/MID_FiLD_2628",
+  "train/MID_FiLD_2685",
+  "train/MID_FiLD_2686",
+  "train/MID_FiLD_2687",
+  "train/MID_FiLD_2699_1",
+  "train/MID_FiLD_2724",
+  "train/MID_FiLD_2735",
+  "train/MID_FiLD_2747",
+  "train/MID_FiLD_2755_closest_1",
+  "train/MID_FiLD_2768",
+  "train/MID_FiLD_2772",
+  "train/MID_FiLD_2779",
+  "train/MID_FiLD_2791",
+  "train/MID_FiLD_2793",
+  "train/MID_FiLD_2823",
+  "train/MID_FiLD_2842",
+  "train/MID_FiLD_2844",
+  "train/MID_FiLD_2870",
+  "train/MID_FiLD_2914",
+  "train/MID_FiLD_2939",
+  "train/MID_FiLD_2949_1",
+  "train/MID_FiLD_2951",
+  "train/MID_FiLD_2990",
+  "train/MID_FiLD_3003",
+  "train/MID_FiLD_3011",
+  "train/MID_FiLD_3020_1",
+  "train/MID_FiLD_3034",
+  "train/MID_FiLD_3044",
+  "train/MID_FiLD_3057_1",
+  "train/MID_FiLD_3130",
+  "train/MID_FiLD_3145",
+  "train/MID_FiLD_3164",
+  "train/MID_FiLD_3172",
+  "train/MID_FiLD_3174",
+  "train/MID_FiLD_3176",
+  "train/MID_FiLD_3179",
+  "train/MID_FiLD_3189",
+  "train/MID_FiLD_3221",
+  "train/MID_FiLD_3248",
+  "train/MID_FiLD_3254",
+  "train/MID_FiLD_3277",
+  "train/MID_FiLD_3298",
+  "train/MID_FiLD_3340",
+  "train/MID_FiLD_3350",
+  "train/MID_FiLD_3387",
+  "train/MID_FiLD_3404",
+  "train/MID_FiLD_3407",
+  "train/MID_FiLD_3422",
+  "train/MID_FiLD_3437_1",
+  "train/MID_FiLD_3459",
+  "train/MID_FiLD_3470",
+  "train/MID_FiLD_3508",
+  "train/MID_FiLD_3509",
+  "train/MID_FiLD_3517",
+  "train/MID_FiLD_3544",
+  "train/MID_FiLD_3547",
+  "train/MID_FiLD_3568",
+  "train/MID_FiLD_3569",
+  "train/MID_FiLD_3581",
+  "train/MID_FiLD_3596",
+  "train/MID_FiLD_3615",
+  "train/MID_FiLD_3617",
+  "train/MID_FiLD_3618",
+  "train/MID_FiLD_3660",
+  "train/MID_FiLD_3679",
+  "train/MID_FiLD_3686",
+  "train/MID_FiLD_3711",
+  "train/MID_FiLD_3753",
+  "train/MID_FiLD_3777",
+  "train/MID_FiLD_3778",
+  "train/MID_FiLD_3813",
+  "train/MID_FiLD_3816",
+  "train/MID_FiLD_3820",
+  "train/MID_FiLD_3825",
+  "train/MID_FiLD_3844",
+  "train/MID_FiLD_3884",
+  "train/MID_FiLD_3904",
+  "train/MID_FiLD_3908_1",
+  "train/MID_FiLD_3927_closest_1",
+  "train/MID_FiLD_3940",
+  "train/MID_FiLD_3961_closest_1",
+  "train/MID_FiLD_3966",
+  "train/MID_FiLD_3969",
+  "train/MID_FiLD_3983",
+  "train/MID_FiLD_3997",
+  "train/MID_FiLD_4003_1",
+  "train/MID_FiLD_4005",
+  "train/MID_FiLD_4012",
+  "train/MID_FiLD_4021",
+  "train/MID_FiLD_4108",
+  "train/MID_FiLD_4110",
+  "train/MID_FiLD_4124",
+  "train/MID_FiLD_4133",
+  "train/MID_FiLD_4136",
+  "train/MID_FiLD_4140",
+  "train/MID_FiLD_4162",
+  "train/MID_FiLD_4169_1",
+  "train/MID_FiLD_4173",
+  "train/MID_FiLD_4204",
+  "train/MID_FiLD_4209",
+  "train/MID_FiLD_4238",
+  "train/MID_FiLD_4243",
+  "train/MID_FiLD_4266",
+  "train/MID_FiLD_4282",
+  "train/MID_FiLD_4297",
+  "train/MID_FiLD_4299",
+  "train/MID_FiLD_4317_1",
+  "train/MID_FiLD_4340",
+  "train/MID_FiLD_4383_1"
+ ]
+}

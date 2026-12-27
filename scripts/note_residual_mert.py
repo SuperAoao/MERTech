@@ -3,7 +3,7 @@
 
     python scripts/note_residual_mert.py train --run runs/goat/goat/mertech_baseline_s42 --seed 42 --out runs/nh_mert/goat_s42
         needs note_cache/last_model/{train,validation}.pkl; never opens test data. Writes <out>.pt and <out>.json
-    python scripts/note_residual_mert.py test --heads runs/nh_mert --out runs/nh_mert/test.json      (once, all 15 heads)
+    python scripts/note_residual_mert.py test --heads runs/nh_mert --out runs/nh_mert/test.json      (once, all heads)
 """
 import argparse, json, random, sys, time
 from pathlib import Path
@@ -25,7 +25,9 @@ SEEDS = [42, 2026, 2027, 2028, 2029]
 def jobs():
     return {"tech99": [(f"runs/guzheng/paper_repro_lrfix/mertech_baseline_s{s}", f"tech99_s{s}", s) for s in SEEDS],
             "huqin": [(f"runs/huqin/huqin_cv_fold{k}/mertech_baseline_s42", f"huqin_fold{k}", 42) for k in range(5)],
-            "goat": [(f"runs/goat/goat/mertech_baseline_s{s}", f"goat_s{s}", s) for s in SEEDS]}
+            "goat": [(f"runs/goat/goat/mertech_baseline_s{s}", f"goat_s{s}", s) for s in SEEDS],
+            # supplementary (experiments/plan_1228_fixed_split_tables.md): not in the mean, not in the pass criterion
+            "huqin_fixed": [(f"runs/huqin/huqin_lrfix/mertech_baseline_s{s}", f"huqinfixed_s{s}", s) for s in SEEDS]}
 
 
 class Correction(nn.Module):
@@ -152,7 +154,8 @@ def tracks(ds, run, name, ch, names):
         n = [int(np.ceil(sf.info(str(ROOT / sp["dataset_root"] / f"audio/{i}.wav")).duration / 5 - 1e-3)) for i in ids]
     else:
         from bootstrap_readout_cv_mert import n_chunks
-        ids = json.loads((ROOT / f"data/splits/huqin/cv5_s42_{name.split('_')[1]}.json").read_text())["test_tracks"]
+        sp = "huqin_piece_split_s42" if ds == "huqin_fixed" else f"cv5_s42_{name.split('_')[1]}"
+        ids = json.loads((ROOT / f"data/splits/huqin/{sp}.json").read_text())["test_tracks"]
         n = [n_chunks("huqin", i) for i in ids]; grp = [i.split("/")[1].rsplit("-part", 1)[0] for i in ids]
     assert sum(n) == len(ch), (run, sum(n), len(ch)); return np.repeat(np.arange(len(ids)), n), ids, grp
 
@@ -185,13 +188,13 @@ def test(a):
             print(ds, m, {k: round(100 * float(np.mean(v)), 1) for k, v in R["methods"][m].items() if k != "per_class_f1"}, {k: round(100 * v, 1) for k, v in R["methods"][m]["per_class_f1"].items()})
         for x, y in PAIRS:
             for k in ("MI", "MA", "SUB"):
-                d = (bs[x][k] - bs[y][k]).mean(1); r = R["pairs"][f"{x}-{y}:{k}"] = boot(d, (ob[x][k] - ob[y][k]).mean()); draws.setdefault(f"{x}-{y}:{k}", []).append((d, r["diff"]))
+                d = (bs[x][k] - bs[y][k]).mean(1); r = R["pairs"][f"{x}-{y}:{k}"] = boot(d, (ob[x][k] - ob[y][k]).mean()); draws.setdefault(f"{x}-{y}:{k}", []).append((d, r["diff"])) if ds != "huqin_fixed" else None
                 print(f"  {ds} {x}-{y} {k}: {100*r['diff']:+.2f} [{100*r['ci95'][0]:+.2f}, {100*r['ci95'][1]:+.2f}] p {r['p_two_sided']:.4f}", flush=True)
         res["datasets"][ds] = R
     res["mean"] = {k: boot(np.mean([d for d, _ in v], 0), np.mean([o for _, o in v])) for k, v in draws.items()}
     for k, r in res["mean"].items():
         print(f"mean of 3 {k}: {100*r['diff']:+.2f} [{100*r['ci95'][0]:+.2f}, {100*r['ci95'][1]:+.2f}] p {r['p_two_sided']:.4f}")
-    per = [R["pairs"]["correction-vote:SUB"] for R in res["datasets"].values()]
+    per = [R["pairs"]["correction-vote:SUB"] for ds, R in res["datasets"].items() if ds != "huqin_fixed"]; assert len(per) == 3
     res["passed"] = bool(res["mean"]["correction-vote:SUB"]["ci95"][0] > 0 and sum(r["diff"] > 0 for r in per) >= 2 and not any(r["diff"] < 0 and r["p_two_sided"] < 0.05 for r in per))
     print("PASSED" if res["passed"] else "NOT PASSED"); Path(a.out).write_text(json.dumps(res, indent=1))
 

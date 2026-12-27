@@ -12,14 +12,19 @@ ROOT = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(ROOT / "scripts"
 import note_decode_exp as nd  # noqa: E402
 from bootstrap_readout import f1s  # noqa: E402
 from bootstrap_readout_ckpt import counts  # noqa: E402
-SUB = {"eg": ["normal", "slide", "bend", "trill", "mute", "pull", "hammer"], "huqin": nd.HUQIN_MA7}
-DIR = {"eg": ("runs/eg_solo/eg_cv_fold", "data/splits/eg_solo"), "huqin": ("runs/huqin/huqin_cv_fold", "data/splits/huqin")}
+SUB = {"eg": ["normal", "slide", "bend", "trill", "mute", "pull", "hammer"], "huqin": nd.HUQIN_MA7,
+       "tech99": ["vibrato", "plucks", "UP", "DP", "glissando", "PN"], "goat": ["normal", "dead", "palm_mute", "slide", "bend", "pull", "hammer", "vibrato"]}
+DIR = {"eg": ("runs/eg_solo/eg_cv_fold", "data/splits/eg_solo"), "huqin": ("runs/huqin/huqin_cv_fold", "data/splits/huqin"),
+       "tech99": ("runs/guzheng/tech99_cv_fold", "data/splits/tech99"), "goat": ("runs/goat/goat_cv_fold", "data/splits/goat")}
 
 
 def n_chunks(ds, tid):
-    if ds == "eg":
+    if ds == "tech99":
+        import torch
+        return int(np.ceil(torch.load(next((ROOT / "datasets/Guzheng_Tech99/data").glob(f"*/{tid}_multi9898.pt")))["IPT_label"].shape[1] / 375))
+    if ds in ("eg", "goat"):
         import soundfile as sf
-        return int(np.ceil(sf.info(str(ROOT / f"datasets/EG_Solo/audio/{tid}.wav")).duration / 5 - 1e-3))
+        return int(np.ceil(sf.info(str(ROOT / ("datasets/EG_Solo" if ds == "eg" else "datasets/GOAT/eg") / f"audio/{tid}.wav")).duration / 5 - 1e-3))
     from load_data_huqin import load_huqin_tracks
     return len(load_huqin_tracks([tid], pad_chunks=False)[1])
 
@@ -35,6 +40,7 @@ def main():
         ck = "last_model" if a.ckpt == "last" else json.loads((R / "run_meta.json").read_text())["best_checkpoint"].split("/")[-1]
         f, v, names, _ = counts(str(R), ck, a.split); sub = [names.index(c) for c in SUB[a.dataset]]
         tr = json.loads((ROOT / DIR[a.dataset][1] / f"cv5_s42_fold{k}.json").read_text())[f"{a.split}_tracks"]
+        tr = sorted(tr, key=lambda t: t + ".flac") if a.dataset == "tech99" else tr  # loader order
         nc = [n_chunks(a.dataset, t) for t in tr]; assert sum(nc) == len(f), (k, sum(nc), len(f))
         tid = np.repeat(np.arange(len(tr)), nc); ids += tr
         for m, x in (("frame", f), ("vote", v)):
@@ -46,6 +52,8 @@ def main():
     X = {m: np.stack(x) for m, x in X.items()}; units = {"recording": np.arange(len(ids))}
     if a.dataset == "huqin":
         units["piece"] = np.unique([t.split("/")[1].rsplit("-part", 1)[0] for t in ids], return_inverse=True)[1]
+    if a.dataset == "goat":
+        sg = json.loads((ROOT / "data/splits/goat/split_s42.json").read_text())["song_group"]; units["song"] = np.unique([sg[t] for t in ids], return_inverse=True)[1]
     res = {"dataset": a.dataset, "ckpt": a.ckpt, "split": a.split, "folds": a.folds, "n_tracks": len(ids), "per_fold_frame_vote": per_fold, "methods": {}, "vote-frame": {}}
     for m, x in X.items():
         c = x.sum(0); t = c.sum(0)

@@ -1,8 +1,9 @@
-"""5-fold CV splits for CCOM-HuQin (grouped by piece) and EG-Solo (aligned recordings; the gym clips are one song).
+"""5-fold CV splits for CCOM-HuQin (grouped by piece) and EG-Solo (aligned recordings; the gym clips are one song),
+and GOAT (grouped by song, the 123 recordings of split_s42.json).
 
 Same procedure as make_tech99_folds.py: groups of recordings are divided into 10 parts, random search (seed 42) for the
 most even minutes and events per class; fold i: test = parts 2i, 2i+1; validation = part (2i+2) % 10; rest = train.
-    python scripts/make_cv_folds.py huqin | eg        -> data/splits/{huqin,eg_solo}/cv5_s42_fold{0..4}.json
+    python scripts/make_cv_folds.py huqin | eg | goat        -> data/splits/{huqin,eg_solo,goat}/cv5_s42_fold{0..4}.json
 """
 import collections, csv, json, sys
 from pathlib import Path
@@ -18,6 +19,11 @@ if ds == "huqin":
     unit = [t.split("/")[1].rsplit("-part", 1)[0] for t in ids]
     ev = [[huqin_class(r) for r in read_pt_rows(D / f"{t}-PT.csv")] for t in ids]; wav = [D / f"{t}.wav" for t in ids]
     out = ROOT / "data/splits/huqin"
+elif ds == "goat":
+    out = ROOT / "data/splits/goat"; GS = json.loads((out / "split_s42.json").read_text()); NAMES = GS["classes"]; R = ROOT / GS["dataset_root"]
+    ids = sorted(GS["song_group"]); unit = [GS["song_group"][t] for t in ids]
+    ev = [[int(float(r["technique"])) for r in csv.DictReader(open(R / f"tech_label/{t}.tsv"), delimiter="\t")] for t in ids]
+    wav = [R / f"audio/{t}.wav" for t in ids]
 else:
     NAMES = ["normal", "slide", "bend", "trill", "mute", "pull", "harmonic", "hammer", "tap"]
     out = ROOT / "data/splits/eg_solo"; R = ROOT / "datasets/EG_Solo"
@@ -40,6 +46,8 @@ for k in range(5):
     d = {"description": f"{ds} 5-fold CV, fold {k}, scripts/make_cv_folds.py seed 42"}
     if ds == "eg":
         d["label_offsets"] = "data/splits/eg_solo/eg_solo_offsets.json"
+    if ds == "goat":
+        d.update({k_: GS[k_] for k_ in ("dataset_root", "classes", "song_group")})
     for s in ("train", "validation", "test"):
         idx = [i for i in range(len(ids)) if g[i] in m[s]]
         d[f"{s}_tracks"] = [ids[i] for i in idx]

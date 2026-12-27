@@ -22,7 +22,10 @@ DEV = "cuda" if torch.cuda.is_available() else "cpu"
 SEEDS = [42, 2026, 2027, 2028, 2029]
 
 
-def jobs():
+def jobs(which="main"):
+    if which == "cv":  # 5-fold, seed 42, supplementary (experiments/plan_1228_cv5_fill.md)
+        return {"tech99_cv": [(f"runs/guzheng/tech99_cv_fold{k}/mertech_baseline_s42", f"tech99cv_fold{k}", 42) for k in range(5)],
+                "goat_cv": [(f"runs/goat/goat_cv_fold{k}/mertech_baseline_s42", f"goatcv_fold{k}", 42) for k in range(5)]}
     return {"tech99": [(f"runs/guzheng/paper_repro_lrfix/mertech_baseline_s{s}", f"tech99_s{s}", s) for s in SEEDS],
             "huqin": [(f"runs/huqin/huqin_cv_fold{k}/mertech_baseline_s42", f"huqin_fold{k}", 42) for k in range(5)],
             "goat": [(f"runs/goat/goat/mertech_baseline_s{s}", f"goat_s{s}", s) for s in SEEDS],
@@ -152,6 +155,10 @@ def tracks(ds, run, name, ch, names):
         import soundfile as sf
         sp = json.loads((ROOT / "data/splits/goat/split_s42.json").read_text()); ids = sp["test_tracks"]; grp = [sp["song_group"][i] for i in ids]
         n = [int(np.ceil(sf.info(str(ROOT / sp["dataset_root"] / f"audio/{i}.wav")).duration / 5 - 1e-3)) for i in ids]
+    elif ds in ("tech99_cv", "goat_cv"):
+        from bootstrap_readout_cv_mert import n_chunks
+        b = ds[:-3]; sp = json.loads((ROOT / f"data/splits/{b}/cv5_s42_{name.split('_')[1]}.json").read_text()); ids = sp["test_tracks"]
+        ids = sorted(ids, key=lambda t: t + ".flac") if b == "tech99" else ids; n = [n_chunks(b, i) for i in ids]; grp = [sp["song_group"][i] for i in ids] if b == "goat" else ids
     else:
         from bootstrap_readout_cv_mert import n_chunks
         sp = "huqin_piece_split_s42" if ds == "huqin_fixed" else f"cv5_s42_{name.split('_')[1]}"
@@ -160,12 +167,16 @@ def tracks(ds, run, name, ch, names):
     assert sum(n) == len(ch), (run, sum(n), len(ch)); return np.repeat(np.arange(len(ids)), n), ids, grp
 
 
+def pooled(ds):
+    return ds == "huqin" or ds.endswith("_cv")  # the 5 test folds together
+
+
 def boot(d, o):
     lo, hi = np.percentile(d, [2.5, 97.5]); return {"diff": float(o), "ci95": [float(lo), float(hi)], "p_two_sided": float(min(1, 2 * min((d <= 0).mean(), (d >= 0).mean())))}
 
 
 def test(a):
-    H = Path(a.heads); J = jobs(); miss = [n for v in J.values() for _, n, _ in v if not (H / f"{n}.pt").exists()]
+    H = Path(a.heads); J = {d: v for d, v in jobs(a.set).items() if not a.only or d in a.only}; miss = [n for v in J.values() for _, n, _ in v if not (H / f"{n}.pt").exists()]
     assert not miss, f"missing heads: {miss}"; assert not Path(a.out).exists(), "the test runs once"
     M = ("frame", "vote", "correction"); PAIRS = (("correction", "vote"), ("correction", "frame"), ("vote", "frame")); res = {"n_boot": a.n, "datasets": {}}; draws = {}
     for di, (ds, js) in enumerate(J.items()):
@@ -176,9 +187,9 @@ def test(a):
             co = slow_counts(ch, predict(model, [item(c, False) for c in ch])); t, ids, grp = tracks(ds, run, name, ch, names)
             for m, x in zip(M, (fr, vo, co)):
                 X[m].append(np.stack([x[t == i].sum(0) for i in range(len(ids))]))
-            groups = (groups or []) + grp if ds == "huqin" else grp
+            groups = (groups or []) + grp if pooled(ds) else grp
             print("counted", name, flush=True)
-        X = {m: (np.concatenate(x)[None] if ds == "huqin" else np.stack(x)) for m, x in X.items()}  # [seed, recording, class, 3]
+        X = {m: (np.concatenate(x)[None] if pooled(ds) else np.stack(x)) for m, x in X.items()}  # [seed, recording, class, 3]
         sub = sub_index(names); g = np.unique(groups, return_inverse=True)[1]; n = g.max() + 1; assert len(g) == X["vote"].shape[1]
         w = np.stack([np.bincount(r, minlength=n) for r in np.random.default_rng(di).integers(0, n, size=(a.n, n))])[:, g]
         ob = {m: f1s(x.sum(1), sub) for m, x in X.items()}; bs = {m: f1s(np.einsum("bt,stcm->bscm", w, x), sub) for m, x in X.items()}; R = {"n_recordings": len(g), "n_units": int(n), "methods": {}, "pairs": {}}
@@ -191,6 +202,8 @@ def test(a):
                 d = (bs[x][k] - bs[y][k]).mean(1); r = R["pairs"][f"{x}-{y}:{k}"] = boot(d, (ob[x][k] - ob[y][k]).mean()); draws.setdefault(f"{x}-{y}:{k}", []).append((d, r["diff"])) if ds != "huqin_fixed" else None
                 print(f"  {ds} {x}-{y} {k}: {100*r['diff']:+.2f} [{100*r['ci95'][0]:+.2f}, {100*r['ci95'][1]:+.2f}] p {r['p_two_sided']:.4f}", flush=True)
         res["datasets"][ds] = R
+    if a.set == "cv":
+        return Path(a.out).write_text(json.dumps(res, indent=1))
     res["mean"] = {k: boot(np.mean([d for d, _ in v], 0), np.mean([o for _, o in v])) for k, v in draws.items()}
     for k, r in res["mean"].items():
         print(f"mean of 3 {k}: {100*r['diff']:+.2f} [{100*r['ci95'][0]:+.2f}, {100*r['ci95'][1]:+.2f}] p {r['p_two_sided']:.4f}")
@@ -202,9 +215,9 @@ def test(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("train"); p.add_argument("--run", required=True); p.add_argument("--seed", type=int, required=True); p.add_argument("--out", required=True); p.add_argument("--epochs", type=int, default=40)
-    p = sp.add_parser("test"); p.add_argument("--heads", required=True); p.add_argument("--out", required=True); p.add_argument("--n", type=int, default=10000)
-    sp.add_parser("jobs"); a = ap.parse_args(); torch.set_num_threads(4)
+    p = sp.add_parser("test"); p.add_argument("--heads", required=True); p.add_argument("--out", required=True); p.add_argument("--n", type=int, default=10000); p.add_argument("--set", default="main"); p.add_argument("--only", nargs="+")
+    sp.add_parser("jobs").add_argument("--set", default="main"); a = ap.parse_args(); torch.set_num_threads(4)
     if a.cmd == "jobs":
-        print("\n".join(" ".join(map(str, j)) for v in jobs().values() for j in v))
+        print("\n".join(" ".join(map(str, j)) for v in jobs(a.set).values() for j in v))
     else:
         {"train": train, "test": test}[a.cmd](a)

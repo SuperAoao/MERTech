@@ -2,7 +2,8 @@
 """Learnable correction on the vote, MERT baseline, frozen last-epoch features (experiments/plan_1227_vote_residual_mert.md).
 
     python scripts/note_residual_mert.py train --run runs/goat/goat/mertech_baseline_s42 --seed 42 --out runs/nh_mert/goat_s42
-        needs note_cache/last_model/{train,validation}.pkl; never opens test data. Writes <out>.pt and <out>.json
+        needs note_cache/last_model/{train,validation}.pkl; never opens test data. Writes <out>.pt and <out>.json, and the same
+        for the control, a NoteHead without the vote (<out>_nh.*, experiments/plan_1228_notehead_control_mert.md)
     python scripts/note_residual_mert.py test --heads runs/nh_mert --out runs/nh_mert/test.json      (once, all heads)
 """
 import argparse, json, random, sys, time
@@ -36,12 +37,13 @@ def jobs(which="main"):
 class Correction(nn.Module):
     """CtxHead(nb=1, loc=1, res=1) of muqlc/note_head_ctx.py for concatenated independent chunks of 75 Hz features."""
 
-    def __init__(self, d, n_cls, h=HID, drop=0.1):
-        super().__init__()
+    def __init__(self, d, n_cls, h=HID, drop=0.1, ctx=True):  # ctx=False: NoteHead of muqlc/note_head.py (current note only, no vote)
+        super().__init__(); self.ctx = ctx
         self.proj = nn.Sequential(nn.Linear(d, h), nn.GELU(), nn.Dropout(drop))
         self.att_w = nn.Linear(h, h); self.att_v = nn.Linear(h, 1, bias=False)
-        self.classifier = nn.Sequential(nn.Linear(2 * (3 * h + 1) + 1 + 2 * h, h), nn.GELU(), nn.Dropout(drop), nn.Linear(h, n_cls))
-        nn.init.zeros_(self.classifier[-1].weight); nn.init.zeros_(self.classifier[-1].bias)
+        self.classifier = nn.Sequential(nn.Linear(2 * (3 * h + 1) + 1 + 2 * h if ctx else 3 * h + 1, h), nn.GELU(), nn.Dropout(drop), nn.Linear(h, n_cls))
+        if ctx:
+            nn.init.zeros_(self.classifier[-1].weight); nn.init.zeros_(self.classifier[-1].bias)
 
     def forward(self, x, segs, vote):  # x [T, D]; segs [S, 3]: start, end, start of its chunk; vote [S, C]
         h = self.proj(x); L = int((segs[:, 1] - segs[:, 0]).max())
@@ -50,6 +52,8 @@ class Correction(nn.Module):
         sc = self.att_v(torch.tanh(self.att_w(hs))).squeeze(-1).masked_fill(~mask, float("-inf"))
         cur = torch.cat([(torch.softmax(sc, 1).unsqueeze(-1) * hs).sum(1), (hs * m).sum(1) / lens,
                          hs.masked_fill(~mask.unsqueeze(-1), float("-inf")).max(1).values, torch.log(lens)], -1)
+        if not self.ctx:
+            return self.classifier(cur)
         first = torch.ones(len(cur), 1, device=x.device); first[1:, 0] = (segs[1:, 2] != segs[:-1, 2]).float()
         prev = torch.cat([torch.zeros_like(cur[:1]), cur[:-1]]) * (1 - first)
         on = (hs * m)[:, :LOC].sum(1) / m[:, :LOC].sum(1).clamp(min=1)
@@ -122,29 +126,31 @@ def train(a):
     out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True); t0 = time.time()
     tr = [item(c, True) for c in nd.load_cache(a.run, CK, "train")]; tr = [i for i in tr if len(i["segs"])]
     vch = nd.load_cache(a.run, CK, "validation"); names = list(metrics_ipt.IPT_NAMES); sub = sub_index(names); va = [item(c, False) for c in vch]
-    random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
-    model = Correction(tr[0]["x"].shape[1], len(names)).to(DEV)
-    _, vote_c, _, _ = readout_counts(a.run, CK, "validation"); P0 = predict(model, va)
-    assert (slow_counts(vch, P0) == vote_c).all(), "the untrained head must equal the vote"
-    assert (np.stack([fast_counts(i, p) for i, p in zip(va, P0)]) == vote_c).all(), "fast_counts differs from the metric"
-    q = lambda c: {k: float(v[0]) for k, v in f1s(c.sum(0)[None], sub).items()}
-    opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01); sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.epochs)
-    lossf = nn.BCEWithLogitsLoss(); best = None; hist = []
+    _, vote_c, _, _ = readout_counts(a.run, CK, "validation"); q = lambda c: {k: float(v[0]) for k, v in f1s(c.sum(0)[None], sub).items()}
     vt, yt = (np.concatenate([i[k] for i in tr]) for k in ("v", "y")); tv = float(((vt > 0.5) == (yt > 0.5)).all(1).mean())
     print(a.run, f"{len(tr)} train chunks, {len(yt)} notes, vote exactly right on {100*tv:.1f}% of training notes; load {time.time()-t0:.0f}s", flush=True)
-    for ep in range(a.epochs):
-        model.train(); random.shuffle(tr); ls = []
-        for i in range(0, len(tr), BATCH):
-            x, segs, v, f = collate(tr[i:i + BATCH]); loss = lossf(model(x, segs, v), f("y"))
-            opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); ls.append(loss.item())
-        sch.step(); m = q(np.stack([fast_counts(i, p) for i, p in zip(va, predict(model, va))])); hist.append([float(np.mean(ls)), m]); assert np.isfinite(hist[-1][0])
-        if best is None or m["MA"] > best["val"]["MA"]:
-            best = {"epoch": ep, "val": m}; sd = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
-    model.load_state_dict(sd); c = slow_counts(vch, predict(model, va)); assert abs(q(c)["MA"] - best["val"]["MA"]) < 1e-9
-    best.update(vote_val=q(vote_c), run=a.run, seed=a.seed, classes=names, train_vote_exact=tv, hist=hist, sec=time.time() - t0)
-    torch.save(sd, str(out) + ".pt"); Path(str(out) + ".json").write_text(json.dumps(best, indent=1))
-    print("best epoch", best["epoch"], "| validation MI/MA/sub: vote", *(f"{100*best['vote_val'][k]:.1f}" for k in ("MI", "MA", "SUB")),
-          "correction", *(f"{100*best['val'][k]:.1f}" for k in ("MI", "MA", "SUB")), f"| {best['sec']:.0f}s", flush=True)
+    done = {}
+    for ctx in (True, False):
+        random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed); t1 = time.time(); data = list(tr)
+        model = Correction(tr[0]["x"].shape[1], len(names), ctx=ctx).to(DEV); P0 = predict(model, va); c0 = slow_counts(vch, P0)
+        assert not ctx or (c0 == vote_c).all(), "the untrained correction must equal the vote"
+        assert (np.stack([fast_counts(i, p) for i, p in zip(va, P0)]) == c0).all(), "fast_counts differs from the metric"
+        opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01); sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.epochs)
+        lossf = nn.BCEWithLogitsLoss(); best = None; hist = []
+        for ep in range(a.epochs):
+            model.train(); random.shuffle(data); ls = []
+            for i in range(0, len(data), BATCH):
+                x, segs, v, f = collate(data[i:i + BATCH]); loss = lossf(model(x, segs, v), f("y"))
+                opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); ls.append(loss.item())
+            sch.step(); m = q(np.stack([fast_counts(i, p) for i, p in zip(va, predict(model, va))])); hist.append([float(np.mean(ls)), m]); assert np.isfinite(hist[-1][0])
+            if best is None or m["MA"] > best["val"]["MA"]:
+                best = {"epoch": ep, "val": m}; sd = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        model.load_state_dict(sd); c = slow_counts(vch, predict(model, va)); assert abs(q(c)["MA"] - best["val"]["MA"]) < 1e-9
+        best.update(vote_val=q(vote_c), run=a.run, seed=a.seed, classes=names, train_vote_exact=tv, hist=hist, sec=time.time() - t1); done["" if ctx else "_nh"] = (best, sd)
+        print("best epoch", best["epoch"], "| validation MI/MA/sub: vote", *(f"{100*best['vote_val'][k]:.1f}" for k in ("MI", "MA", "SUB")),
+              "correction" if ctx else "NoteHead", *(f"{100*best['val'][k]:.1f}" for k in ("MI", "MA", "SUB")), f"| {best['sec']:.0f}s", flush=True)
+    for k in ("_nh", ""):  # <out>.json last: it marks the job as finished
+        torch.save(done[k][1], f"{out}{k}.pt"); Path(f"{out}{k}.json").write_text(json.dumps(done[k][0], indent=1))
 
 
 def tracks(ds, run, name, ch, names):
@@ -176,16 +182,18 @@ def boot(d, o):
 
 
 def test(a):
-    H = Path(a.heads); J = {d: v for d, v in jobs(a.set).items() if not a.only or d in a.only}; miss = [n for v in J.values() for _, n, _ in v if not (H / f"{n}.pt").exists()]
+    H = Path(a.heads); J = {d: v for d, v in jobs(a.set).items() if not a.only or d in a.only}; miss = [n for v in J.values() for _, n, _ in v if not ((H / f"{n}.pt").exists() and (H / f"{n}_nh.pt").exists())]
     assert not miss, f"missing heads: {miss}"; assert not Path(a.out).exists(), "the test runs once"
-    M = ("frame", "vote", "correction"); PAIRS = (("correction", "vote"), ("correction", "frame"), ("vote", "frame")); res = {"n_boot": a.n, "datasets": {}}; draws = {}
+    M = ("frame", "vote", "note_head", "correction"); PAIRS = (("correction", "vote"), ("correction", "frame"), ("vote", "frame"), ("correction", "note_head"), ("note_head", "vote"), ("note_head", "frame")); res = {"n_boot": a.n, "datasets": {}}; draws = {}
     for di, (ds, js) in enumerate(J.items()):
         X = {m: [] for m in M}; groups = None
         for run, name, _ in js:
             fr, vo, names, ch = readout_counts(run, CK, "test"); meta = json.loads((H / f"{name}.json").read_text()); assert meta["run"] == run and meta["classes"] == names
-            model = Correction(ch[0]["feat"].shape[1], len(names)).to(DEV); model.load_state_dict(torch.load(H / f"{name}.pt", map_location=DEV))
-            co = slow_counts(ch, predict(model, [item(c, False) for c in ch])); t, ids, grp = tracks(ds, run, name, ch, names)
-            for m, x in zip(M, (fr, vo, co)):
+            its = [item(c, False) for c in ch]; new = {}
+            for k in ("_nh", ""):
+                model = Correction(ch[0]["feat"].shape[1], len(names), ctx=not k).to(DEV); model.load_state_dict(torch.load(H / f"{name}{k}.pt", map_location=DEV)); new[k] = slow_counts(ch, predict(model, its))
+            t, ids, grp = tracks(ds, run, name, ch, names)
+            for m, x in zip(M, (fr, vo, new["_nh"], new[""])):
                 X[m].append(np.stack([x[t == i].sum(0) for i in range(len(ids))]))
             groups = (groups or []) + grp if pooled(ds) else grp
             print("counted", name, flush=True)

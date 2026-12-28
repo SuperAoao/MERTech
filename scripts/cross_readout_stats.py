@@ -19,8 +19,13 @@ def by_track(j, ds):  # model A stores chunks: map them to recordings
     if ids is None:
         import note_decode_exp as nd
         import note_residual_mert as N
-        ch = nd.load_cache(j["run"], "last_model", j["split"]) if ds == "tech99" else X["vote_fixed"]
-        t, ids, _ = N.tracks("huqin_fixed" if ds == "huqin" else ds, j["run"], "", ch, j["classes"]); X = {k: np.stack([x[t == i].sum(0) for i in range(len(ids))]) for k, x in X.items()}
+        ch = nd.load_cache(j["run"], "last_model", j["split"]) if ds == "tech99" else X["vote_fixed"]; cv = re.search(r"huqin_cv_fold(\d)", j["run"])
+        if cv:
+            from bootstrap_readout_cv_mert import n_chunks
+            ids = json.loads((ROOT / f"data/splits/huqin/cv5_s42_fold{cv.group(1)}.json").read_text())["test_tracks"]; t = np.repeat(np.arange(len(ids)), [n_chunks("huqin", i) for i in ids]); assert len(t) == len(ch)
+        else:
+            t, ids, _ = N.tracks("huqin_fixed" if ds == "huqin" else ds, j["run"], "", ch, j["classes"])
+        X = {k: np.stack([x[t == i].sum(0) for i in range(len(ids))]) for k, x in X.items()}
     return ids, X
 
 

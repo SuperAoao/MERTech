@@ -1152,6 +1152,17 @@ per-class（投票 / NoteHead / 修正头）：
 - 按方案，论文中的“可学习版本”改用修正头，NoteHead 作为对照一并报告。只在 MuQ-LC 上测过；MERT 上的可学习版本仍是 NoteHead。
 - EG-Solo 没有测（方案里已说明，决定晚于它的结果）。HuQin 和 GOAT 没有做按曲目 / 歌曲重采样。
 
+**三个真实录音数据集的平均（12-31 补算，事后分析）**：Tech99 5 折、HuQin 5 折、GOAT，子集 MA。用已保存的 bootstrap 抽样重新合并（`--combine`），没有训练，也没有重新跑 test。
+
+| 差值 | 平均 | 95% 区间 | p（双侧） |
+|---|---|---|---|
+| 修正头 − 投票 | +1.02 | [+0.35, +1.81] | 0.0048 |
+| 修正头 − NoteHead | +0.83 | [−0.28, +1.94] | 0.15 |
+| NoteHead − 投票 | +0.19 | [−0.97, +1.50] | 0.76 |
+
+- **这是事后分析**：数据集的范围（去掉合成的 CSV-TD）是看过 test 结果之后定的。事先写定的检验是上面四个数据集的平均（修正头 − 投票 +1.11 [+0.60, +1.71]），原结果保留不变。
+- 文件：`experiments/analysis/note_residual_muqlc_mean3_test.json`。合并前先用同样的抽样复现了四个数据集的结果，与 `note_residual_muqlc_mean_test.json` 完全一致。
+
 ### 4.31 统一的主表：固定划分，A、B 各 5 seed；补测修正头（12-28）
 
 方案 `plan_1228_fixed_split_tables.md`（补测前写定）。两张主表用相同的数据集、相同的 test 录音；A、B 之间不比较。版式是看过多数结果后按用户要求定的，不改变哪些检验是事先写定的。缺的 5 折见 `plan_1228_cv5_fill.md`，正在排队。NoteHead 作为对照列进两张表；A 用冻结特征上训练的版本（`plan_1228_notehead_control_mert.md`），以前端到端训练的 MERT NoteHead（4.21）换了整个模型，不放进这张表。
